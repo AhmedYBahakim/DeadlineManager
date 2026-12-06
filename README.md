@@ -3,10 +3,10 @@
 A comfortable desktop app for keeping track of assignments, tests, meetings, and
 anything else with a date. Two linked dashboards keep every deadline in view:
 
-- **Timeline** — a pinned "next up" banner plus hierarchical deadline bars
-  (Overdue → Today → Tomorrow → This week → Later), each with a live countdown
+- **Timeline**: a pinned "next up" banner plus hierarchical deadline bars
+  (Overdue --> Today --> Tomorrow --> This week --> Later), each with a live countdown
   and a thick remaining-time bar that drains as the due moment approaches.
-- **Calendar** — a month grid with color-coded deadline chips, a day detail
+- **Calendar**: a month grid with color-coded deadline chips, a day detail
   panel, and quick add/edit/delete actions.
 
 Built with Python and PyQt6. All data stays on this computer in a local SQLite
