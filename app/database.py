@@ -1,0 +1,169 @@
+"""SQLite persistence for deadlines."""
+
+from __future__ import annotations
+
+import os
+import sqlite3
+from datetime import datetime
+from pathlib import Path
+from typing import Optional
+
+from .models import Deadline
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS deadlines (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT 'Other',
+    due_at TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    priority TEXT NOT NULL DEFAULT 'Normal',
+    completed INTEGER NOT NULL DEFAULT 0,
+    completed_at TEXT,
+    all_day INTEGER NOT NULL DEFAULT 0
+);
+"""
+
+_MIGRATIONS = {
+    "description": "ALTER TABLE deadlines ADD COLUMN description TEXT NOT NULL DEFAULT ''",
+    "category": "ALTER TABLE deadlines ADD COLUMN category TEXT NOT NULL DEFAULT 'Other'",
+    "priority": "ALTER TABLE deadlines ADD COLUMN priority TEXT NOT NULL DEFAULT 'Normal'",
+    "completed": "ALTER TABLE deadlines ADD COLUMN completed INTEGER NOT NULL DEFAULT 0",
+    "completed_at": "ALTER TABLE deadlines ADD COLUMN completed_at TEXT",
+    "all_day": "ALTER TABLE deadlines ADD COLUMN all_day INTEGER NOT NULL DEFAULT 0",
+}
+
+
+def default_db_path() -> Path:
+    """Location of the database, overridable for tests."""
+    override = os.environ.get("DEADLINE_DB_PATH")
+    if override:
+        return Path(override)
+    base = os.environ.get("APPDATA")
+    root = Path(base) if base else Path.home() / "AppData" / "Roaming"
+    return root / "DeadlineManager" / "deadlines.db"
+
+
+def _parse(value: Optional[str]) -> Optional[datetime]:
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(value)
+    except ValueError:
+        return None
+
+
+def _row_to_deadline(row: sqlite3.Row) -> Deadline:
+    return Deadline(
+        id=row["id"],
+        title=row["title"],
+        description=row["description"] or "",
+        category=row["category"] or "Other",
+        due_at=_parse(row["due_at"]) or datetime.now(),
+        created_at=_parse(row["created_at"]) or datetime.now(),
+        priority=row["priority"] or "Normal",
+        completed=bool(row["completed"]),
+        completed_at=_parse(row["completed_at"]),
+        all_day=bool(row["all_day"]),
+    )
+
+
+class Database:
+    """Small wrapper around the local SQLite database."""
+
+    def __init__(self, path: Optional[Path] = None) -> None:
+        self.path = Path(path) if path else default_db_path()
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.connection = sqlite3.connect(str(self.path))
+        self.connection.row_factory = sqlite3.Row
+        self._migrate()
+
+    def _migrate(self) -> None:
+        with self.connection:
+            self.connection.executescript(_SCHEMA)
+            columns = {
+                row["name"]
+                for row in self.connection.execute("PRAGMA table_info(deadlines)")
+            }
+            for name, statement in _MIGRATIONS.items():
+                if name not in columns:
+                    self.connection.execute(statement)
+
+    def all_deadlines(self) -> list[Deadline]:
+        rows = self.connection.execute(
+            "SELECT * FROM deadlines ORDER BY due_at ASC, id ASC"
+        ).fetchall()
+        return [_row_to_deadline(row) for row in rows]
+
+    def add(self, deadline: Deadline) -> Deadline:
+        with self.connection:
+            cursor = self.connection.execute(
+                """
+                INSERT INTO deadlines
+                    (title, description, category, due_at, created_at,
+                     priority, completed, completed_at, all_day)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    deadline.title,
+                    deadline.description,
+                    deadline.category,
+                    deadline.due_at.isoformat(timespec="seconds"),
+                    deadline.created_at.isoformat(timespec="seconds"),
+                    deadline.priority,
+                    int(deadline.completed),
+                    deadline.completed_at.isoformat(timespec="seconds")
+                    if deadline.completed_at
+                    else None,
+                    int(deadline.all_day),
+                ),
+            )
+        deadline.id = int(cursor.lastrowid or 0)
+        return deadline
+
+    def update(self, deadline: Deadline) -> None:
+        if deadline.id is None:
+            raise ValueError("Cannot update a deadline without an id")
+        with self.connection:
+            self.connection.execute(
+                """
+                UPDATE deadlines SET
+                    title = ?, description = ?, category = ?, due_at = ?,
+                    created_at = ?, priority = ?, completed = ?,
+                    completed_at = ?, all_day = ?
+                WHERE id = ?
+                """,
+                (
+                    deadline.title,
+                    deadline.description,
+                    deadline.category,
+                    deadline.due_at.isoformat(timespec="seconds"),
+                    deadline.created_at.isoformat(timespec="seconds"),
+                    deadline.priority,
+                    int(deadline.completed),
+                    deadline.completed_at.isoformat(timespec="seconds")
+                    if deadline.completed_at
+                    else None,
+                    int(deadline.all_day),
+                    deadline.id,
+                ),
+            )
+
+    def delete(self, deadline_id: int) -> None:
+        with self.connection:
+            self.connection.execute("DELETE FROM deadlines WHERE id = ?", (deadline_id,))
+
+    def set_completed(self, deadline_id: int, completed: bool) -> None:
+        with self.connection:
+            self.connection.execute(
+                "UPDATE deadlines SET completed = ?, completed_at = ? WHERE id = ?",
+                (
+                    int(completed),
+                    datetime.now().isoformat(timespec="seconds") if completed else None,
+                    deadline_id,
+                ),
+            )
+
+    def close(self) -> None:
+        self.connection.close()

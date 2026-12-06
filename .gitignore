@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Build output
+build/
+dist/
+*.spec
+
+# Local user data (personal deadlines, logs)
+*.db
+*.db-wal
+*.db-shm
+*.log
+
+# Tooling / OS clutter
+.idea/
+.vscode/
+Thumbs.db
+desktop.ini
