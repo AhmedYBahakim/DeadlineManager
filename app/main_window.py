@@ -29,7 +29,7 @@ from PyQt6.QtWidgets import (
 from . import APP_NAME, asset_path, autostart
 from .calendar_view import CalendarView
 from .database import Database
-from .deadline_card import DeadlineCard, HeroCard
+from .deadline_card import DeadlineCard
 from .editor_dialog import DeadlineEditorDialog
 from .models import (
     CATEGORIES,
@@ -68,7 +68,6 @@ class MainWindow(QMainWindow):
         )
         self.completed_expanded = False
         self._active_cards: list[DeadlineCard] = []
-        self._hero: Optional[HeroCard] = None
 
         self.setWindowTitle(APP_NAME)
         self.setMinimumSize(960, 640)
@@ -357,7 +356,6 @@ class MainWindow(QMainWindow):
 
         clear_layout(self.timeline_layout)
         self._active_cards = []
-        self._hero = None
 
         all_items = self.db.all_deadlines()
         active, completed = self._visible_items()
@@ -385,15 +383,6 @@ class MainWindow(QMainWindow):
                 )
             )
         else:
-            if active and not filtering:
-                overdue_items = [d for d in active if d.due_at < now]
-                hero_deadline = (
-                    max(overdue_items, key=sort_key) if overdue_items else active[0]
-                )
-                self._hero = HeroCard(hero_deadline, self.theme, now, scale)
-                self._hero.edit_requested.connect(self._edit_deadline)
-                self.timeline_layout.addWidget(self._hero)
-
             completed_total = sum(1 for d in all_items if d.completed)
             if not active and not filtering:
                 if completed_total:
@@ -543,8 +532,6 @@ class MainWindow(QMainWindow):
             if group_for(card.deadline, now) != card.group:
                 regroup = True
             card.refresh(now, scale)
-        if self._hero is not None:
-            self._hero.refresh(now, scale)
         if regroup:
             self._rebuild_timeline()
         self._update_status()

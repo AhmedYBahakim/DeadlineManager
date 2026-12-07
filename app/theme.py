@@ -500,47 +500,6 @@ QLabel#CardRemaining {{
     font-size: 12px;
     font-weight: 700;
 }}
-QFrame#HeroCard {{
-    border: none;
-    border-radius: 14px;
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
-                                stop:0 {s["accent_dark"]}, stop:1 {s["accent"]});
-}}
-QFrame#HeroCard[overdue="true"] {{
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
-                                stop:0 {s["danger_dark"]}, stop:1 {s["danger"]});
-}}
-QLabel#HeroOverline {{
-    color: {s["white_78"]};
-    font-size: 10px;
-    font-weight: 700;
-}}
-QLabel#HeroTitle {{
-    color: #ffffff;
-    font-size: 18px;
-    font-weight: 700;
-}}
-QLabel#HeroCountdown {{
-    color: #ffffff;
-    font-size: 12px;
-    font-weight: 600;
-}}
-QLabel#HeroMeta {{
-    color: {s["white_78"]};
-    font-size: 12px;
-}}
-QPushButton#HeroEdit {{
-    background: {s["white_18"]};
-    border: 1px solid {s["white_30"]};
-    border-radius: 7px;
-    color: #ffffff;
-    padding: 5px 13px;
-    font-size: 12px;
-    font-weight: 600;
-}}
-QPushButton#HeroEdit:hover {{
-    background: rgba(255, 255, 255, 0.28);
-}}
 QLabel#GroupHeader {{
     color: {s["muted"]};
     font-size: 10px;

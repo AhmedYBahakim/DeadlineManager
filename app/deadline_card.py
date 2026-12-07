@@ -1,4 +1,4 @@
-"""Deadline cards, the pinned "next up" banner and the progress bar."""
+"""Deadline cards and the progress bar."""
 
 from __future__ import annotations
 
@@ -25,7 +25,6 @@ from .models import (
     progress_scale,
     remaining_compact,
     remaining_fraction,
-    remaining_long,
     urgency_state,
 )
 from .theme import (
@@ -355,104 +354,6 @@ class DeadlineCard(QFrame):
         )
 
         overdue = state == "overdue"
-        if bool(self.property("overdue")) != overdue:
-            self.setProperty("overdue", overdue)
-            repolish(self)
-
-
-class HeroCard(QFrame):
-    """Pinned summary for the nearest active deadline."""
-
-    edit_requested = pyqtSignal(object)
-
-    def __init__(
-        self,
-        deadline: Deadline,
-        theme: Theme,
-        now: Optional[datetime] = None,
-        scale: Optional[float] = None,
-        parent: Optional[QWidget] = None,
-    ) -> None:
-        super().__init__(parent)
-        self.deadline = deadline
-        self.theme = theme
-        self.now = now or datetime.now()
-        self.scale = scale
-        overdue = self.deadline.due_at < self.now
-        self.setObjectName("HeroCard")
-        self.setProperty("overdue", overdue)
-
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(20, 10, 20, 11)
-        layout.setSpacing(3)
-
-        top = QHBoxLayout()
-        top.setSpacing(8)
-        overline = QLabel("OVERDUE" if overdue else "NEXT UP")
-        overline.setObjectName("HeroOverline")
-        top.addWidget(overline)
-        top.addStretch()
-
-        chip = QLabel(deadline.category)
-        chip.setStyleSheet(
-            "background: rgba(255, 255, 255, 0.18); color: #ffffff; "
-            "border-radius: 8px; padding: 2px 8px; font-size: 10px; font-weight: 600;"
-        )
-        top.addWidget(chip)
-
-        edit = QPushButton("Edit")
-        edit.setObjectName("HeroEdit")
-        edit.setCursor(Qt.CursorShape.PointingHandCursor)
-        edit.clicked.connect(lambda: self.edit_requested.emit(self.deadline))
-        top.addWidget(edit)
-        layout.addLayout(top)
-
-        title = QLabel(deadline.title)
-        title.setObjectName("HeroTitle")
-        title.setWordWrap(True)
-        layout.addWidget(title)
-
-        summary_row = QHBoxLayout()
-        summary_row.setSpacing(10)
-        self.countdown = QLabel()
-        self.countdown.setObjectName("HeroCountdown")
-        summary_row.addWidget(self.countdown, 0, Qt.AlignmentFlag.AlignVCenter)
-        summary_row.addStretch()
-        meta = QLabel(format_due(deadline))
-        meta.setObjectName("HeroMeta")
-        summary_row.addWidget(meta, 0, Qt.AlignmentFlag.AlignVCenter)
-        layout.addLayout(summary_row)
-
-        self.progress = ProgressBar(
-            theme,
-            height=20,
-            track=QColor(255, 255, 255, 30),
-        )
-        layout.addWidget(self.progress)
-
-        self.refresh(self.now, scale)
-
-    def refresh(
-        self,
-        now: Optional[datetime] = None,
-        scale: Optional[float] = None,
-    ) -> None:
-        self.now = now or datetime.now()
-        self.scale = scale or progress_scale([self.deadline], self.now)
-        overdue = self.deadline.due_at < self.now
-        self.countdown.setText(remaining_long(self.deadline, self.now))
-        fraction = remaining_fraction(self.deadline, self.now, self.scale)
-        color = deadline_color(self.deadline, self.theme)
-        if overdue:
-            color = QColor("#ffffff")
-        self.progress.set_track(
-            QColor(255, 255, 255, 18 if overdue else 40)
-        )
-        self.progress.set_value(
-            fraction,
-            color.lighter(112),
-            color.lighter(146),
-        )
         if bool(self.property("overdue")) != overdue:
             self.setProperty("overdue", overdue)
             repolish(self)
