@@ -14,7 +14,7 @@ python -m PyInstaller ^
     --noconfirm ^
     --clean ^
     --windowed ^
-    --onefile ^
+    --onedir ^
     --name DeadlineManager ^
     --icon "assets\icon.ico" ^
     --add-data "assets;assets" ^
@@ -22,7 +22,8 @@ python -m PyInstaller ^
 if errorlevel 1 goto :failed
 
 echo.
-echo Done. The executable is at: dist\DeadlineManager.exe
+echo Done. The application is at: dist\DeadlineManager\DeadlineManager.exe
+echo Keep the whole dist\DeadlineManager folder together.
 echo It has its own startup toggle in Settings.
 echo.
 pause

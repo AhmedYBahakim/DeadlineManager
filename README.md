@@ -53,10 +53,14 @@ python main.py
 Double-click **build_exe.bat**. It installs PyInstaller if needed and produces:
 
 ```
-dist\DeadlineManager.exe
+dist\DeadlineManager\DeadlineManager.exe
 ```
 
-The executable bundles the icon and theme assets and needs no Python
+The build uses PyInstaller's one-folder mode, so the app starts quickly
+without unpacking the whole runtime every time. Keep the
+`dist\DeadlineManager` folder intact and launch the `.exe` inside it.
+
+The build bundles the icon and theme assets and needs no Python
 installation. The Start with Windows toggle automatically points at the `.exe`
 when the app is frozen, or at `pythonw.exe main.py` when running from source.
 

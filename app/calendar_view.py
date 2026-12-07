@@ -159,7 +159,6 @@ class CalendarView(QWidget):
         self._selected = today
         self._by_day: dict[date, list[Deadline]] = defaultdict(list)
         self._build()
-        self.reload()
 
     # ------------------------------------------------------------------ build
     def _build(self) -> None:
@@ -266,7 +265,7 @@ class CalendarView(QWidget):
         root.addWidget(self.side_panel)
 
     # ------------------------------------------------------------------ data
-    def reload(self) -> None:
+    def reload(self, items: Optional[list[Deadline]] = None) -> None:
         today = date.today()
         if self._selected.year != self._year or self._selected.month != self._month:
             self._selected = today if (today.year, today.month) == (
@@ -275,7 +274,7 @@ class CalendarView(QWidget):
             ) else date(self._year, self._month, 1)
 
         self._by_day = defaultdict(list)
-        for deadline in self.db.all_deadlines():
+        for deadline in items if items is not None else self.db.all_deadlines():
             self._by_day[deadline.due_at.date()].append(deadline)
 
         self.month_label.setText(

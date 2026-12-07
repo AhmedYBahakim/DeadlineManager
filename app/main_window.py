@@ -68,6 +68,7 @@ class MainWindow(QMainWindow):
         )
         self.completed_expanded = False
         self._active_cards: list[DeadlineCard] = []
+        self._ready = False
 
         self.setWindowTitle(APP_NAME)
         self.setMinimumSize(960, 640)
@@ -76,7 +77,7 @@ class MainWindow(QMainWindow):
         apply_theme(QApplication.instance(), self.theme)
         self._build()
         self._restore_geometry()
-        self.refresh_all()
+        QTimer.singleShot(0, self._initial_refresh)
         self._start_timer()
         self._install_shortcuts()
 
@@ -104,13 +105,10 @@ class MainWindow(QMainWindow):
         self.timeline_layout.setSpacing(6)
         self.timeline_scroll.setWidget(timeline_content)
 
-        self.calendar = CalendarView(self.db, self.theme)
-        self.calendar.add_requested.connect(self._new_deadline)
-        self.calendar.edit_requested.connect(self._edit_deadline)
-        self.calendar.delete_requested.connect(self._delete_deadline)
-
+        self.calendar: Optional[CalendarView] = None
+        self.calendar_placeholder = QWidget()
         self.stack.addWidget(self.timeline_scroll)
-        self.stack.addWidget(self.calendar)
+        self.stack.addWidget(self.calendar_placeholder)
         root.addWidget(self.stack, 1)
         self.setCentralWidget(central)
 
@@ -319,15 +317,42 @@ class MainWindow(QMainWindow):
     def _switch_view(self, index: int) -> None:
         if index < 0 or index > 1:
             return
-        self.stack.setCurrentIndex(index)
         if index == 1:
-            self.calendar.reload()
+            if self.calendar is None:
+                self._ensure_calendar()
+            else:
+                self.calendar.reload()
+        self.stack.setCurrentIndex(index)
+
+    def _ensure_calendar(self) -> CalendarView:
+        """Create the calendar page on first use so startup stays light."""
+        if self.calendar is not None:
+            return self.calendar
+        self.calendar = CalendarView(self.db, self.theme)
+        self.calendar.add_requested.connect(self._new_deadline)
+        self.calendar.edit_requested.connect(self._edit_deadline)
+        self.calendar.delete_requested.connect(self._delete_deadline)
+        self.stack.insertWidget(1, self.calendar)
+        self.stack.removeWidget(self.calendar_placeholder)
+        self.calendar_placeholder.deleteLater()
+        self.calendar_placeholder = None
+        self.calendar.reload()
+        return self.calendar
 
     # ------------------------------------------------------------------ data
+    def _initial_refresh(self) -> None:
+        """Populate the window after it is visible, not during construction."""
+        if self.stack.currentIndex() == 1:
+            self._ensure_calendar()
+        self.refresh_all()
+        self._ready = True
+
     def refresh_all(self) -> None:
-        self._rebuild_timeline()
-        self.calendar.reload()
-        self._update_status()
+        items = self.db.all_deadlines()
+        self._rebuild_timeline(items)
+        if self.calendar is not None and self.stack.currentIndex() == 1:
+            self.calendar.reload(items)
+        self._update_status(items)
 
     def _on_filters_changed(self) -> None:
         self._rebuild_timeline()
@@ -337,12 +362,14 @@ class MainWindow(QMainWindow):
             self.filter_combo.currentText() != "All categories"
         )
 
-    def _visible_items(self) -> tuple[list[Deadline], list[Deadline]]:
+    def _visible_items(
+        self, items: Optional[list[Deadline]] = None
+    ) -> tuple[list[Deadline], list[Deadline]]:
         query = self.search_edit.text()
         category = self.filter_combo.currentText()
         active: list[Deadline] = []
         completed: list[Deadline] = []
-        for deadline in self.db.all_deadlines():
+        for deadline in items if items is not None else self.db.all_deadlines():
             if not deadline_matches(deadline, query, category):
                 continue
             (completed if deadline.completed else active).append(deadline)
@@ -350,15 +377,17 @@ class MainWindow(QMainWindow):
         completed.sort(key=sort_key, reverse=True)
         return active, completed
 
-    def _rebuild_timeline(self) -> None:
+    def _rebuild_timeline(
+        self, items: Optional[list[Deadline]] = None
+    ) -> None:
         scrollbar = self.timeline_scroll.verticalScrollBar()
         position = scrollbar.value()
 
         clear_layout(self.timeline_layout)
         self._active_cards = []
 
-        all_items = self.db.all_deadlines()
-        active, completed = self._visible_items()
+        all_items = items if items is not None else self.db.all_deadlines()
+        active, completed = self._visible_items(all_items)
         filtering = self._is_filtering()
         now = datetime.now()
         scale = progress_scale([d for d in all_items if not d.completed], now)
@@ -502,9 +531,9 @@ class MainWindow(QMainWindow):
         self.completed_expanded = not self.completed_expanded
         self._rebuild_timeline()
 
-    def _update_status(self) -> None:
+    def _update_status(self, items: Optional[list[Deadline]] = None) -> None:
         now = datetime.now()
-        items = self.db.all_deadlines()
+        items = items if items is not None else self.db.all_deadlines()
         active = sum(1 for d in items if not d.completed)
         overdue = sum(
             1 for d in items if not d.completed and d.due_at < now
@@ -523,9 +552,12 @@ class MainWindow(QMainWindow):
         self.status_label.setText(" &nbsp;\u00b7&nbsp; ".join(parts))
 
     def _tick(self) -> None:
+        if not self._ready:
+            return
         now = datetime.now()
+        items = self.db.all_deadlines()
         scale = progress_scale(
-            [d for d in self.db.all_deadlines() if not d.completed], now
+            [d for d in items if not d.completed], now
         )
         regroup = False
         for card in list(self._active_cards):
@@ -533,15 +565,15 @@ class MainWindow(QMainWindow):
                 regroup = True
             card.refresh(now, scale)
         if regroup:
-            self._rebuild_timeline()
-        self._update_status()
+            self._rebuild_timeline(items)
+        self._update_status(items)
 
     # --------------------------------------------------------------- actions
     def _new_deadline(self, default_date=None) -> None:
         if isinstance(default_date, bool):
             default_date = None
         if default_date is None and self.stack.currentIndex() == 1:
-            default_date = self.calendar.selected_date()
+            default_date = self._ensure_calendar().selected_date()
         dialog = DeadlineEditorDialog(
             self.theme, deadline=None, default_date=default_date, parent=self
         )
@@ -614,7 +646,8 @@ class MainWindow(QMainWindow):
             apply_theme(QApplication.instance(), new_theme)
             self.settings.setValue("appearance/theme", new_theme.name)
             self._update_settings_icon()
-            self.calendar.set_theme(new_theme)
+            if self.calendar is not None:
+                self.calendar.set_theme(new_theme)
             self._rebuild_timeline()
             self._update_status()
         self._sync_startup_button()
