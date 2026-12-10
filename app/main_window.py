@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Callable, Optional
 
 from PyQt6.QtCore import QEvent, QSettings, QSize, Qt, QTimer
-from PyQt6.QtGui import QIcon, QKeySequence, QShortcut
+from PyQt6.QtGui import QColor, QIcon, QKeySequence, QShortcut
 from PyQt6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -29,7 +29,7 @@ from PyQt6.QtWidgets import (
 from . import APP_NAME, asset_path, autostart
 from .calendar_view import CalendarView
 from .database import Database
-from .deadline_card import DeadlineCard
+from .deadline_card import DeadlineCard, deadline_palette
 from .editor_dialog import DeadlineEditorDialog
 from .models import (
     CATEGORIES,
@@ -423,6 +423,9 @@ class MainWindow(QMainWindow):
         filtering = self._is_filtering()
         now = datetime.now()
         scale = progress_scale([d for d in all_items if not d.completed], now)
+        palette = deadline_palette(
+            [d for d in all_items if not d.completed], self.theme, now
+        )
 
         if not all_items:
             self.timeline_layout.addWidget(
@@ -481,7 +484,9 @@ class MainWindow(QMainWindow):
                 )
                 for deadline in ordered:
                     self.timeline_layout.addWidget(
-                        self._make_card(deadline, now, scale)
+                        self._make_card(
+                            deadline, now, scale, palette.get(id(deadline))
+                        )
                     )
 
         if completed:
@@ -494,7 +499,9 @@ class MainWindow(QMainWindow):
             if self.completed_expanded:
                 for deadline in completed:
                     self.timeline_layout.addWidget(
-                        self._make_card(deadline, now, scale)
+                        self._make_card(
+                            deadline, now, scale, palette.get(id(deadline))
+                        )
                     )
 
         self.timeline_layout.addStretch()
@@ -505,9 +512,13 @@ class MainWindow(QMainWindow):
         QTimer.singleShot(0, restore)
 
     def _make_card(
-        self, deadline: Deadline, now: datetime, scale: float
+        self,
+        deadline: Deadline,
+        now: datetime,
+        scale: float,
+        color: Optional[QColor] = None,
     ) -> DeadlineCard:
-        card = DeadlineCard(deadline, self.theme, now, scale)
+        card = DeadlineCard(deadline, self.theme, now, scale, color)
         card.edit_requested.connect(self._edit_deadline)
         card.delete_requested.connect(self._delete_deadline)
         card.toggle_requested.connect(self._toggle_deadline)
@@ -591,11 +602,15 @@ class MainWindow(QMainWindow):
         scale = progress_scale(
             [d for d in items if not d.completed], now
         )
+        cards = list(self._active_cards)
+        palette = deadline_palette(
+            [card.deadline for card in cards], self.theme, now
+        )
         regroup = False
-        for card in list(self._active_cards):
+        for card in cards:
             if group_for(card.deadline, now) != card.group:
                 regroup = True
-            card.refresh(now, scale)
+            card.refresh(now, scale, palette.get(id(card.deadline)))
         if regroup:
             self._rebuild_timeline(items)
         self._update_status(items)

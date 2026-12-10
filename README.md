@@ -86,13 +86,15 @@ startup entry is repaired automatically the next time the app starts.
 ## Notes
 
 - Each deadline card is compact, with a thick remaining-time bar as its main
-  element. Bar colours run along a green-to-red spectrum: distant deadlines stay
-  green, while imminent and overdue ones shift through amber to red. Every card
-  also gets a small unique tint so no two bars ever look identical. The bars
-  share a scale based on the final seven days stretched to the farthest active
-  deadline. The nearest entry therefore has the shortest bar and the farthest
-  the longest, so the list reads like a staircase: whatever comes first is
-  always at the top. Overdue entries show an empty red-tinted bar.
+  element. Bar colours run along a cold-to-hot spectrum: distant deadlines sit
+  in indigo and blue, move through teal and green, then warm into amber, orange
+  and red as they approach. The time axis is logarithmic, so dates spread over
+  months still receive clearly different colours, and each bar gets a unique
+  tint and gradient so no two ever look identical. The bars share a scale based
+  on the final seven days stretched to the farthest active deadline. The nearest
+  entry therefore has the shortest bar and the farthest the longest, so the list
+  reads like a staircase: whatever comes first is always at the top. Overdue
+  entries show an empty red-tinted bar.
 - The app does not need an internet connection and sends nothing off the device.
 - To back up your deadlines, copy `deadlines.db` while the app is closed.
 
