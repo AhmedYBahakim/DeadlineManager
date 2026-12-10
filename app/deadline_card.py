@@ -155,16 +155,16 @@ class ProgressBar(QWidget):
 # Stops are keyed to days remaining and interpolated on a log time axis so dates
 # spread over months still receive clearly different colours.
 HUE_STOPS: tuple[tuple[float, float], ...] = (
-    (0.0, 2.0),      # due or overdue: red
-    (1.0, 14.0),     # within a day: red-orange
-    (3.0, 30.0),     # a few days: orange
-    (7.0, 50.0),     # one week: amber
-    (14.0, 78.0),    # two weeks: yellow-green
-    (30.0, 126.0),   # one month: green
-    (60.0, 160.0),   # two months: teal
-    (120.0, 190.0),  # four months: cyan
-    (240.0, 214.0),  # eight months: blue
-    (365.0, 232.0),  # a year or more: indigo
+    (0.0, 0.0),      # due or overdue: deep red
+    (1.0, 12.0),     # within a day: red
+    (3.0, 28.0),     # a few days: orange-red
+    (7.0, 48.0),     # one week: amber
+    (14.0, 70.0),    # two weeks: yellow
+    (30.0, 110.0),   # one month: green
+    (60.0, 135.0),   # two months: green-teal
+    (120.0, 155.0),  # four months: teal
+    (240.0, 176.0),  # eight months: cyan-blue
+    (365.0, 192.0),  # a year or more: muted blue
 )
 HUE_JITTER = 1.5  # small per-deadline tint, keeps ordering obvious
 MIN_HUE_GAP = 4.0  # minimum separation between adjacent visible bars
@@ -198,9 +198,20 @@ def _hue_for_days(days: float) -> float:
     return HUE_STOPS[-1][1]
 
 
-def _make_color(hue: float, theme: Theme, jitter: float = 0.0) -> QColor:
+def _make_color(
+    hue: float,
+    theme: Theme,
+    jitter: float = 0.0,
+    days: float = 0.0,
+) -> QColor:
     saturation = 0.66 + jitter * 0.04
     value = 0.80 + jitter * 0.04
+    if days > 90.0:
+        # Let long-range cool colours recede instead of competing with urgent
+        # reds. The fade completes at roughly a year out.
+        fade = min(1.0, (days - 90.0) / 275.0)
+        saturation -= 0.16 * fade
+        value += 0.03 * fade
     if theme.is_dark:
         saturation = min(1.0, saturation + 0.06)
         value = min(1.0, value + 0.16)
@@ -218,9 +229,10 @@ def deadline_color(
 ) -> QColor:
     """A single deadline's colour on the cold-to-hot urgency spectrum."""
     now = now or datetime.now()
+    days = _days_remaining(deadline, now)
     jitter = _jitter(_stable_seed(deadline))
-    hue = _hue_for_days(_days_remaining(deadline, now)) + jitter * HUE_JITTER
-    return _make_color(hue, theme, jitter)
+    hue = _hue_for_days(days) + jitter * HUE_JITTER
+    return _make_color(hue, theme, jitter, days)
 
 
 def deadline_palette(
@@ -247,9 +259,9 @@ def deadline_palette(
         if days <= 0.0:
             # Overdue entries stay in the deep-red family; their tint and
             # brightness still vary per deadline.
-            palette[id(deadline)] = _make_color(hue, theme, jitter)
+            palette[id(deadline)] = _make_color(hue, theme, jitter, days)
         else:
-            active.append([hue, id(deadline), jitter])
+            active.append([hue, id(deadline), jitter, days])
 
     active.sort(key=lambda item: item[0])
     if active:
@@ -261,7 +273,9 @@ def deadline_palette(
                 hue = previous + gap
             item[0] = hue
             previous = hue
-            palette[int(item[1])] = _make_color(hue, theme, item[2])
+            palette[int(item[1])] = _make_color(
+                hue, theme, item[2], item[3]
+            )
     return palette
 
 
