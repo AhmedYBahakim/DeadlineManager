@@ -27,7 +27,9 @@ database.
 - Search across titles and descriptions, and filter by category.
 - Calendar navigation, "Today", double-click a day to add an entry, and click a
   chip to edit it.
-- Notes tab with a note list, an auto-saving editor, and delete.
+- Notes tab with a note list, an auto-saving editor, delete, pinning, and
+  up/down reordering. Pinned notes stay at the top and can be reordered among
+  themselves.
 - Light and dark themes, remembered between launches.
 - **Start with Windows** toggle in the top bar (also in Settings), stored as a
   per-user Windows startup entry (no administrator rights required).

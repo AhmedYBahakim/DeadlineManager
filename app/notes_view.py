@@ -107,12 +107,35 @@ class NotesView(QWidget):
         edit.addWidget(self.body_edit, 1)
 
         footer = QHBoxLayout()
-        footer.setSpacing(8)
+        footer.setSpacing(6)
         self.status_label = QLabel()
         self.status_label.setObjectName("Muted")
         self.status_label.setStyleSheet("font-size: 11px;")
         footer.addWidget(self.status_label)
         footer.addStretch()
+
+        self.move_up_button = QPushButton("\u2191 Up")
+        self.move_up_button.setObjectName("CardAction")
+        self.move_up_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.move_up_button.setToolTip("Move this note up within its group")
+        self.move_up_button.clicked.connect(lambda: self._move_current(-1))
+        footer.addWidget(self.move_up_button)
+
+        self.move_down_button = QPushButton("\u2193 Down")
+        self.move_down_button.setObjectName("CardAction")
+        self.move_down_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.move_down_button.setToolTip("Move this note down within its group")
+        self.move_down_button.clicked.connect(lambda: self._move_current(1))
+        footer.addWidget(self.move_down_button)
+
+        self.pin_button = QPushButton("Pin")
+        self.pin_button.setObjectName("Toggle")
+        self.pin_button.setCheckable(True)
+        self.pin_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.pin_button.setToolTip("Pin this note to the top")
+        self.pin_button.clicked.connect(self._toggle_pin)
+        footer.addWidget(self.pin_button)
+
         self.delete_button = QPushButton("Delete note")
         self.delete_button.setObjectName("DangerAction")
         self.delete_button.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -123,18 +146,27 @@ class NotesView(QWidget):
         root.addWidget(editor, 1)
 
     # ------------------------------------------------------------------ data
-    def reload(self) -> None:
+    def reload(self, select_id: Optional[int] = None) -> None:
         self._flush_save()
         notes = self.db.all_notes()
-        current_id = self.current_note.id if self.current_note else None
+        current_id = (
+            select_id
+            if select_id is not None
+            else (self.current_note.id if self.current_note else None)
+        )
 
         self._loading = True
         self.note_list.clear()
         target: Optional[QListWidgetItem] = None
         for note in notes:
-            item = QListWidgetItem(note.display_title())
+            item = QListWidgetItem(
+                self._item_text(note.display_title(), note.pinned)
+            )
             item.setData(Qt.ItemDataRole.UserRole, note)
-            item.setToolTip(note.display_title())
+            item.setToolTip(
+                ("Pinned note  \u00b7  " if note.pinned else "")
+                + note.display_title()
+            )
             self.note_list.addItem(item)
             if note.id == current_id:
                 target = item
@@ -156,15 +188,70 @@ class NotesView(QWidget):
     def new_note(self) -> None:
         self._flush_save()
         now = datetime.now()
-        note = Note(created_at=now, updated_at=now)
+        note = Note(created_at=now, updated_at=now, position=0)
         self.db.add_note(note)
 
-        item = QListWidgetItem(note.display_title())
-        item.setData(Qt.ItemDataRole.UserRole, note)
-        item.setToolTip(note.display_title())
-        self.note_list.insertItem(0, item)
-        self.note_list.setCurrentItem(item)
+        notes = self.db.all_notes()
+        self._promote_to_group_top(notes, note.id)
+        self.db.reorder_notes(notes)
+
+        self.reload(select_id=note.id)
         self.title_edit.setFocus()
+
+    # ------------------------------------------------------------- ordering
+    def _item_text(self, title: str, pinned: bool) -> str:
+        label = title.strip() or "Untitled note"
+        return f"\u2605  {label}" if pinned else label
+
+    def _promote_to_group_top(self, notes: list[Note], note_id: int) -> None:
+        """Move a note to the top of the pinned or unpinned block."""
+        index = next(
+            (i for i, note in enumerate(notes) if note.id == note_id), None
+        )
+        if index is None:
+            return
+        note = notes.pop(index)
+        target = 0 if note.pinned else sum(1 for n in notes if n.pinned)
+        notes.insert(target, note)
+
+    def _toggle_pin(self, checked: bool) -> None:
+        if self._loading or self.current_note is None:
+            return
+        if self.current_note.id is None:
+            return
+        self._flush_save()
+        note = self.current_note
+        note.pinned = bool(checked)
+        self.db.update_note(note)
+
+        notes = self.db.all_notes()
+        self._promote_to_group_top(notes, note.id)
+        self.db.reorder_notes(notes)
+        self.reload(select_id=note.id)
+
+    def _move_current(self, delta: int) -> None:
+        if self.current_note is None or self.current_note.id is None:
+            return
+        self._flush_save()
+        notes = self.db.all_notes()
+        index = next(
+            (i for i, note in enumerate(notes) if note.id == self.current_note.id),
+            None,
+        )
+        if index is None:
+            return
+        neighbour = index + delta
+        if neighbour < 0 or neighbour >= len(notes):
+            return
+
+        current = notes[index]
+        other = notes[neighbour]
+        if other.pinned != current.pinned:
+            return
+
+        notes[index], notes[neighbour] = other, current
+        self.db.reorder_notes(notes)
+        self.reload(select_id=current.id)
 
     # --------------------------------------------------------------- editing
     def _on_note_selected(
@@ -188,12 +275,19 @@ class NotesView(QWidget):
         self._loading = True
         self.title_edit.setEnabled(True)
         self.body_edit.setEnabled(True)
-        self.delete_button.setEnabled(True)
         self.title_edit.setText(note.title)
         self.body_edit.setPlainText(note.body)
+        self.pin_button.blockSignals(True)
+        self.pin_button.setChecked(note.pinned)
+        self.pin_button.blockSignals(False)
+        self.pin_button.setText("Pinned" if note.pinned else "Pin")
+        self.pin_button.setToolTip(
+            "Unpin this note" if note.pinned else "Pin this note to the top"
+        )
         self._loading = False
         self._dirty = False
         self._save_timer.stop()
+        self._update_actions()
         self.status_label.setText("Saved")
 
     def _clear_editor(self) -> None:
@@ -201,13 +295,25 @@ class NotesView(QWidget):
         self._loading = True
         self.title_edit.clear()
         self.body_edit.clear()
+        self.pin_button.blockSignals(True)
+        self.pin_button.setChecked(False)
+        self.pin_button.blockSignals(False)
+        self.pin_button.setText("Pin")
+        self.pin_button.setToolTip("Pin this note to the top")
         self._loading = False
         self._dirty = False
         self._save_timer.stop()
         self.title_edit.setEnabled(False)
         self.body_edit.setEnabled(False)
-        self.delete_button.setEnabled(False)
+        self._update_actions()
         self.status_label.setText("No notes yet")
+
+    def _update_actions(self) -> None:
+        enabled = self.current_note is not None
+        self.move_up_button.setEnabled(enabled)
+        self.move_down_button.setEnabled(enabled)
+        self.pin_button.setEnabled(enabled)
+        self.delete_button.setEnabled(enabled)
 
     def _on_editor_changed(self) -> None:
         if self._loading or self.current_note is None:
@@ -217,7 +323,11 @@ class NotesView(QWidget):
         self._save_timer.start()
         item = self.note_list.currentItem()
         if item is not None:
-            item.setText(self.title_edit.text().strip() or "Untitled note")
+            item.setText(
+                self._item_text(
+                    self.title_edit.text(), self.current_note.pinned
+                )
+            )
 
     def _flush_save(self) -> None:
         self._save_timer.stop()
@@ -234,7 +344,12 @@ class NotesView(QWidget):
         self.status_label.setText("Saved")
         item = self.note_list.currentItem()
         if item is not None:
-            item.setText(self.current_note.display_title())
+            item.setText(
+                self._item_text(
+                    self.current_note.display_title(),
+                    self.current_note.pinned,
+                )
+            )
 
     def _delete_current(self) -> None:
         note = self.current_note
@@ -253,20 +368,6 @@ class NotesView(QWidget):
         self._save_timer.stop()
         self._dirty = False
         self.db.delete_note(note.id)
-
-        row = self.note_list.currentRow()
-        self._loading = True
-        self.note_list.takeItem(row)
-        if self.note_list.count():
-            self.note_list.setCurrentRow(min(row, self.note_list.count() - 1))
-            target = self.note_list.currentItem()
-        else:
-            target = None
-        self._loading = False
-
-        if target is not None:
-            next_note = target.data(Qt.ItemDataRole.UserRole)
-            if isinstance(next_note, Note):
-                self._load_editor(next_note)
-        else:
-            self._clear_editor()
+        self.db.reorder_notes(self.db.all_notes())
+        self.current_note = None
+        self.reload()

@@ -28,7 +28,9 @@ CREATE TABLE IF NOT EXISTS notes (
     title TEXT NOT NULL DEFAULT '',
     body TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    pinned INTEGER NOT NULL DEFAULT 0,
+    position INTEGER NOT NULL DEFAULT 0
 );
 """
 
@@ -39,6 +41,11 @@ _MIGRATIONS = {
     "completed": "ALTER TABLE deadlines ADD COLUMN completed INTEGER NOT NULL DEFAULT 0",
     "completed_at": "ALTER TABLE deadlines ADD COLUMN completed_at TEXT",
     "all_day": "ALTER TABLE deadlines ADD COLUMN all_day INTEGER NOT NULL DEFAULT 0",
+}
+
+_NOTE_MIGRATIONS = {
+    "pinned": "ALTER TABLE notes ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0",
+    "position": "ALTER TABLE notes ADD COLUMN position INTEGER NOT NULL DEFAULT 0",
 }
 
 
@@ -83,6 +90,8 @@ def _row_to_note(row: sqlite3.Row) -> Note:
         body=row["body"] or "",
         created_at=_parse(row["created_at"]) or datetime.now(),
         updated_at=_parse(row["updated_at"]) or datetime.now(),
+        pinned=bool(row["pinned"]),
+        position=int(row["position"]),
     )
 
 
@@ -106,6 +115,21 @@ class Database:
             for name, statement in _MIGRATIONS.items():
                 if name not in columns:
                     self.connection.execute(statement)
+
+            note_columns = {
+                row["name"]
+                for row in self.connection.execute("PRAGMA table_info(notes)")
+            }
+            position_added = False
+            for name, statement in _NOTE_MIGRATIONS.items():
+                if name not in note_columns:
+                    self.connection.execute(statement)
+                    if name == "position":
+                        position_added = True
+            if position_added:
+                # Seed stable initial ordering for notes created before the
+                # position column existed.
+                self.connection.execute("UPDATE notes SET position = id")
 
     def all_deadlines(self) -> list[Deadline]:
         rows = self.connection.execute(
@@ -184,7 +208,7 @@ class Database:
 
     def all_notes(self) -> list[Note]:
         rows = self.connection.execute(
-            "SELECT * FROM notes ORDER BY updated_at DESC, id DESC"
+            "SELECT * FROM notes ORDER BY pinned DESC, position ASC, id ASC"
         ).fetchall()
         return [_row_to_note(row) for row in rows]
 
@@ -192,14 +216,17 @@ class Database:
         with self.connection:
             cursor = self.connection.execute(
                 """
-                INSERT INTO notes (title, body, created_at, updated_at)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO notes
+                    (title, body, created_at, updated_at, pinned, position)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """,
                 (
                     note.title,
                     note.body,
                     note.created_at.isoformat(timespec="seconds"),
                     note.updated_at.isoformat(timespec="seconds"),
+                    int(note.pinned),
+                    int(note.position),
                 ),
             )
         note.id = int(cursor.lastrowid or 0)
@@ -210,13 +237,30 @@ class Database:
             raise ValueError("Cannot update a note without an id")
         with self.connection:
             self.connection.execute(
-                "UPDATE notes SET title = ?, body = ?, updated_at = ? WHERE id = ?",
+                """
+                UPDATE notes
+                SET title = ?, body = ?, updated_at = ?, pinned = ?
+                WHERE id = ?
+                """,
                 (
                     note.title,
                     note.body,
                     note.updated_at.isoformat(timespec="seconds"),
+                    int(note.pinned),
                     note.id,
                 ),
+            )
+
+    def reorder_notes(self, notes: list[Note]) -> None:
+        """Persist a new display order by rewriting every note's position."""
+        with self.connection:
+            self.connection.executemany(
+                "UPDATE notes SET position = ? WHERE id = ?",
+                [
+                    (index, note.id)
+                    for index, note in enumerate(notes)
+                    if note.id is not None
+                ],
             )
 
     def delete_note(self, note_id: int) -> None:

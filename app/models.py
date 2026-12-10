@@ -50,6 +50,8 @@ class Note:
     body: str = ""
     created_at: datetime = field(default_factory=datetime.now)
     updated_at: datetime = field(default_factory=datetime.now)
+    pinned: bool = False
+    position: int = 0
     id: Optional[int] = None
 
     def display_title(self) -> str:
