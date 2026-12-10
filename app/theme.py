@@ -629,6 +629,55 @@ QLabel#PathLabel {{
     font-size: 11px;
 }}
 
+/* ---------- notes ---------- */
+QFrame#NoteEditor {{
+    background: {s["surface"]};
+    border: 1px solid {s["border"]};
+    border-radius: 12px;
+}}
+QLineEdit#NoteTitle {{
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid {s["border"]};
+    border-radius: 0;
+    padding: 6px 2px;
+    font-size: 18px;
+    font-weight: 700;
+    color: {s["text"]};
+}}
+QLineEdit#NoteTitle:focus {{
+    border-bottom: 2px solid {s["accent"]};
+}}
+QPlainTextEdit#NoteBody {{
+    background: transparent;
+    border: none;
+    padding: 8px 2px;
+    color: {s["text"]};
+    font-size: 13px;
+    selection-background-color: {s["accent"]};
+}}
+QListWidget#NotesList {{
+    background: transparent;
+    border: none;
+    outline: 0;
+}}
+QListWidget#NotesList::item {{
+    background: {s["surface_alt"]};
+    border: 1px solid {s["border"]};
+    border-radius: 8px;
+    color: {s["text"]};
+    padding: 8px 10px;
+    margin: 2px 0;
+}}
+QListWidget#NotesList::item:hover {{
+    background: {s["surface_hover"]};
+}}
+QListWidget#NotesList::item:selected {{
+    background: {s["accent_soft"]};
+    border-color: {s["accent"]};
+    color: {s["text"]};
+}}
+
 /* ---------- scrollbars ---------- */
 QScrollArea {{
     background: transparent;

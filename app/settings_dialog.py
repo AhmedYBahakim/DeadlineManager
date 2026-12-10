@@ -118,7 +118,7 @@ class SettingsDialog(QDialog):
         view_row.addWidget(view_label)
         view_row.addStretch()
         self.view_combo = QComboBox()
-        self.view_combo.addItems(["Timeline", "Calendar"])
+        self.view_combo.addItems(["Timeline", "Calendar", "Notes"])
         index = self.view_combo.findText(default_view)
         self.view_combo.setCurrentIndex(max(0, index))
         self.view_combo.setFixedWidth(150)

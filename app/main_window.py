@@ -40,6 +40,7 @@ from .models import (
     progress_scale,
     sort_key,
 )
+from .notes_view import NotesView
 from .settings_dialog import SettingsDialog
 from .theme import apply_theme, get_theme
 
@@ -107,15 +108,21 @@ class MainWindow(QMainWindow):
 
         self.calendar: Optional[CalendarView] = None
         self.calendar_placeholder = QWidget()
+        self.notes: Optional[NotesView] = None
+        self.notes_placeholder = QWidget()
         self.stack.addWidget(self.timeline_scroll)
         self.stack.addWidget(self.calendar_placeholder)
+        self.stack.addWidget(self.notes_placeholder)
         root.addWidget(self.stack, 1)
         self.setCentralWidget(central)
 
-        index = 1 if self.default_view == "Calendar" else 0
+        index = {"Timeline": 0, "Calendar": 1, "Notes": 2}.get(
+            self.default_view, 0
+        )
         self.stack.setCurrentIndex(index)
         self.timeline_button.setChecked(index == 0)
         self.calendar_button.setChecked(index == 1)
+        self.notes_button.setChecked(index == 2)
 
     def _build_header(self) -> QFrame:
         header = QFrame()
@@ -210,14 +217,21 @@ class MainWindow(QMainWindow):
         self.calendar_button.setCheckable(True)
         self.calendar_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.calendar_button.setToolTip("Month calendar (Ctrl+2)")
+        self.notes_button = QPushButton("Notes")
+        self.notes_button.setObjectName("Segment")
+        self.notes_button.setCheckable(True)
+        self.notes_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.notes_button.setToolTip("Notepad: create and switch notes (Ctrl+3)")
 
         self.segment_group = QButtonGroup(self)
         self.segment_group.setExclusive(True)
         self.segment_group.addButton(self.timeline_button, 0)
         self.segment_group.addButton(self.calendar_button, 1)
+        self.segment_group.addButton(self.notes_button, 2)
         self.segment_group.idClicked.connect(self._switch_view)
         segment_layout.addWidget(self.timeline_button)
         segment_layout.addWidget(self.calendar_button)
+        segment_layout.addWidget(self.notes_button)
         layout.addWidget(segment_box)
 
         layout.addStretch()
@@ -281,6 +295,7 @@ class MainWindow(QMainWindow):
         add("Ctrl+,", self._open_settings)
         add("Ctrl+1", lambda: self._set_view(0))
         add("Ctrl+2", lambda: self._set_view(1))
+        add("Ctrl+3", lambda: self._set_view(2))
         add("Ctrl+R", self.refresh_all)
         add("Escape", self._escape)
 
@@ -298,6 +313,8 @@ class MainWindow(QMainWindow):
             self.restoreGeometry(geometry)
 
     def closeEvent(self, event) -> None:  # noqa: N802 - Qt naming
+        if self.notes is not None:
+            self.notes.flush()
         self.settings.setValue("window/geometry", self.saveGeometry())
         self.settings.sync()
         super().closeEvent(event)
@@ -315,13 +332,15 @@ class MainWindow(QMainWindow):
         self._switch_view(index)
 
     def _switch_view(self, index: int) -> None:
-        if index < 0 or index > 1:
+        if index < 0 or index > 2:
             return
         if index == 1:
             if self.calendar is None:
                 self._ensure_calendar()
             else:
                 self.calendar.reload()
+        elif index == 2 and self.notes is None:
+            self._ensure_notes()
         self.stack.setCurrentIndex(index)
 
     def _ensure_calendar(self) -> CalendarView:
@@ -339,11 +358,24 @@ class MainWindow(QMainWindow):
         self.calendar.reload()
         return self.calendar
 
+    def _ensure_notes(self) -> NotesView:
+        """Create the notes page on first use so startup stays light."""
+        if self.notes is not None:
+            return self.notes
+        self.notes = NotesView(self.db, self.theme)
+        self.stack.insertWidget(2, self.notes)
+        self.stack.removeWidget(self.notes_placeholder)
+        self.notes_placeholder.deleteLater()
+        self.notes_placeholder = None
+        return self.notes
+
     # ------------------------------------------------------------------ data
     def _initial_refresh(self) -> None:
         """Populate the window after it is visible, not during construction."""
         if self.stack.currentIndex() == 1:
             self._ensure_calendar()
+        elif self.stack.currentIndex() == 2:
+            self._ensure_notes()
         self.refresh_all()
         self._ready = True
 

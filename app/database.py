@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from .models import Deadline
+from .models import Deadline, Note
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS deadlines (
@@ -22,6 +22,13 @@ CREATE TABLE IF NOT EXISTS deadlines (
     completed INTEGER NOT NULL DEFAULT 0,
     completed_at TEXT,
     all_day INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
 );
 """
 
@@ -66,6 +73,16 @@ def _row_to_deadline(row: sqlite3.Row) -> Deadline:
         completed=bool(row["completed"]),
         completed_at=_parse(row["completed_at"]),
         all_day=bool(row["all_day"]),
+    )
+
+
+def _row_to_note(row: sqlite3.Row) -> Note:
+    return Note(
+        id=row["id"],
+        title=row["title"] or "",
+        body=row["body"] or "",
+        created_at=_parse(row["created_at"]) or datetime.now(),
+        updated_at=_parse(row["updated_at"]) or datetime.now(),
     )
 
 
@@ -164,6 +181,47 @@ class Database:
                     deadline_id,
                 ),
             )
+
+    def all_notes(self) -> list[Note]:
+        rows = self.connection.execute(
+            "SELECT * FROM notes ORDER BY updated_at DESC, id DESC"
+        ).fetchall()
+        return [_row_to_note(row) for row in rows]
+
+    def add_note(self, note: Note) -> Note:
+        with self.connection:
+            cursor = self.connection.execute(
+                """
+                INSERT INTO notes (title, body, created_at, updated_at)
+                VALUES (?, ?, ?, ?)
+                """,
+                (
+                    note.title,
+                    note.body,
+                    note.created_at.isoformat(timespec="seconds"),
+                    note.updated_at.isoformat(timespec="seconds"),
+                ),
+            )
+        note.id = int(cursor.lastrowid or 0)
+        return note
+
+    def update_note(self, note: Note) -> None:
+        if note.id is None:
+            raise ValueError("Cannot update a note without an id")
+        with self.connection:
+            self.connection.execute(
+                "UPDATE notes SET title = ?, body = ?, updated_at = ? WHERE id = ?",
+                (
+                    note.title,
+                    note.body,
+                    note.updated_at.isoformat(timespec="seconds"),
+                    note.id,
+                ),
+            )
+
+    def delete_note(self, note_id: int) -> None:
+        with self.connection:
+            self.connection.execute("DELETE FROM notes WHERE id = ?", (note_id,))
 
     def close(self) -> None:
         self.connection.close()

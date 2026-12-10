@@ -1,13 +1,15 @@
 # Deadline Manager
 
 A comfortable desktop app for keeping track of assignments, tests, meetings, and
-anything else with a date. Two linked dashboards keep every deadline in view:
+anything else with a date. Three linked dashboards keep everything in view:
 
-- **Timeline**: a pinned "next up" banner plus hierarchical deadline bars
-  (Overdue --> Today --> Tomorrow --> This week --> Later), each with a live countdown
-  and a thick remaining-time bar that drains as the due moment approaches.
+- **Timeline**: hierarchical deadline bars (Overdue --> Today --> Tomorrow -->
+  This week --> Later), each with a live countdown and a thick remaining-time bar
+  that drains as the due moment approaches.
 - **Calendar**: a month grid with color-coded deadline chips, a day detail
   panel, and quick add/edit/delete actions.
+- **Notes**: a simple notepad with a list of notes you can create, switch
+  between, and edit. Changes save automatically.
 
 Built with Python and PyQt6. All data stays on this computer in a local SQLite
 database.
@@ -25,12 +27,14 @@ database.
 - Search across titles and descriptions, and filter by category.
 - Calendar navigation, "Today", double-click a day to add an entry, and click a
   chip to edit it.
+- Notes tab with a note list, an auto-saving editor, and delete.
 - Light and dark themes, remembered between launches.
 - **Start with Windows** toggle in the top bar (also in Settings), stored as a
   per-user Windows startup entry (no administrator rights required).
 - Remembers window size and the dashboard shown at launch.
-- Keyboard shortcuts: `Ctrl+N` new, `Ctrl+F` search, `Ctrl+1` timeline,
-  `Ctrl+2` calendar, `Ctrl+R` refresh, `Ctrl+,` settings, `Esc` clear search.
+- Keyboard shortcuts: `Ctrl+N` new deadline, `Ctrl+F` search, `Ctrl+1` timeline,
+  `Ctrl+2` calendar, `Ctrl+3` notes, `Ctrl+R` refresh, `Ctrl+,` settings,
+  `Esc` clear search.
 
 ## Run from source
 
@@ -66,7 +70,7 @@ when the app is frozen, or at `pythonw.exe main.py` when running from source.
 
 ## Where your data lives
 
-Deadlines are stored at:
+Deadlines and notes are stored at:
 
 ```
 %APPDATA%\DeadlineManager\deadlines.db
@@ -82,11 +86,13 @@ startup entry is repaired automatically the next time the app starts.
 ## Notes
 
 - Each deadline card is compact, with a thick remaining-time bar as its main
-  element. Every deadline gets its own colour, and the bars share a scale based
-  on the final seven days stretched to the farthest active deadline. The nearest
-  entry therefore has the shortest bar and the farthest the longest, so the list
-  reads like a staircase: whatever comes first is always at the top. Overdue
-  entries show an empty red-tinted bar.
+  element. Bar colours run along a green-to-red spectrum: distant deadlines stay
+  green, while imminent and overdue ones shift through amber to red. Every card
+  also gets a small unique tint so no two bars ever look identical. The bars
+  share a scale based on the final seven days stretched to the farthest active
+  deadline. The nearest entry therefore has the shortest bar and the farthest
+  the longest, so the list reads like a staircase: whatever comes first is
+  always at the top. Overdue entries show an empty red-tinted bar.
 - The app does not need an internet connection and sends nothing off the device.
 - To back up your deadlines, copy `deadlines.db` while the app is closed.
 

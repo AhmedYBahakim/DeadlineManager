@@ -42,6 +42,21 @@ class Deadline:
         return text[: limit - 1].rstrip() + "\u2026"
 
 
+@dataclass
+class Note:
+    """A free-form note stored beside the deadlines."""
+
+    title: str = ""
+    body: str = ""
+    created_at: datetime = field(default_factory=datetime.now)
+    updated_at: datetime = field(default_factory=datetime.now)
+    id: Optional[int] = None
+
+    def display_title(self) -> str:
+        return self.title.strip() or "Untitled note"
+
+
+
 def format_clock(moment: datetime) -> str:
     """Format a time as ``5:05 PM`` without platform-specific zero padding."""
     hour = moment.hour % 12 or 12

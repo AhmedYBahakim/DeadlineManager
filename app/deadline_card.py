@@ -142,30 +142,54 @@ class ProgressBar(QWidget):
             painter.drawRoundedRect(fill, radius, radius)
 
 
-# One distinct hue per deadline, cycled in the order entries were created so
-# neighbouring bars never share a colour.
-BAR_PALETTE: tuple[str, ...] = (
-    "#3b78e0",  # blue
-    "#14a08a",  # teal
-    "#2f9a63",  # green
-    "#b8860b",  # gold
-    "#d2692f",  # orange
-    "#cf4d6c",  # rose
-    "#9b59d0",  # violet
-    "#5a73d8",  # indigo
-    "#0f8fbf",  # cyan
-    "#7d9b1f",  # olive
-)
+# Bars run along a single green -> red spectrum as their deadline approaches.
+# Far-away deadlines sit near the green end; urgent or overdue ones near red.
+FAR_HUE = 148.0  # spring green
+NEAR_HUE = 4.0  # deep red
+HUE_JITTER = 3.0  # per-deadline tint so two bars never share an exact colour
+GOLDEN_RATIO = 0.6180339887498949
 
 
-def deadline_color(deadline: Deadline, theme: Theme) -> QColor:
-    """A stable, distinct colour for this deadline's bar."""
+def _stable_seed(deadline: Deadline) -> int:
     if deadline.id is not None:
-        seed = int(deadline.id)
-    else:
-        seed = sum(ord(ch) for ch in deadline.title) + deadline.due_at.toordinal()
-    base = QColor(BAR_PALETTE[seed % len(BAR_PALETTE)])
-    return base.lighter(122) if theme.is_dark else base
+        return int(deadline.id)
+    return sum(ord(ch) for ch in deadline.title) + deadline.due_at.toordinal()
+
+
+def _closeness(deadline: Deadline, now: datetime) -> float:
+    """0 for a distant deadline, rising smoothly to 1 as it comes due."""
+    days = max(0.0, (deadline.due_at - now).total_seconds() / 86_400.0)
+    return 1.0 / (1.0 + days / 6.0)
+
+
+def deadline_color(
+    deadline: Deadline,
+    theme: Theme,
+    now: Optional[datetime] = None,
+) -> QColor:
+    """An urgency colour that slides from green to red as the deadline nears.
+
+    Each deadline also gets a small deterministic hue/brightness nudge derived
+    from its id, so neighbouring entries stay visibly distinct even when their
+    due times (and therefore base urgency) are close together.
+    """
+    now = now or datetime.now()
+    closeness = _closeness(deadline, now)
+    seed = _stable_seed(deadline)
+    jitter = ((seed * GOLDEN_RATIO) % 1.0) * 2.0 - 1.0  # -1 .. 1, stable
+
+    hue = FAR_HUE + (NEAR_HUE - FAR_HUE) * closeness
+    hue += jitter * HUE_JITTER
+    saturation = 0.66 + jitter * 0.04
+    value = 0.80 + jitter * 0.04
+    if theme.is_dark:
+        saturation = min(1.0, saturation + 0.06)
+        value = min(1.0, value + 0.16)
+    return QColor.fromHsvF(
+        (hue % 360.0) / 360.0,
+        max(0.0, min(1.0, saturation)),
+        max(0.0, min(1.0, value)),
+    )
 
 
 def bar_gradient(color: QColor) -> tuple[str, str]:
@@ -318,7 +342,7 @@ class DeadlineCard(QFrame):
         self.scale = scale or progress_scale([self.deadline], self.now)
 
         state = urgency_state(self.deadline, self.now)
-        color = deadline_color(self.deadline, self.theme)
+        color = deadline_color(self.deadline, self.theme, self.now)
         color_left, color_right = bar_gradient(color)
         self.badge.setText(STATUS_LABELS[state])
         self.badge.setStyleSheet(badge_style(self.theme, state, compact=True))
