@@ -413,6 +413,17 @@ class DeadlineCard(QFrame):
         footer.addWidget(self.done)
 
         if not deadline.completed:
+            if deadline.subtasks:
+                done_cnt, total_cnt = deadline.subtasks_progress()
+                sub_lbl = QLabel(f"\u2611 {done_cnt}/{total_cnt}")
+                sub_lbl.setObjectName("CardMeta")
+                sub_lbl.setToolTip(f"{done_cnt} of {total_cnt} subtasks done")
+                footer.addWidget(sub_lbl)
+            if deadline.linked_note_id is not None:
+                note_lbl = QLabel("\U0001f4dd")
+                note_lbl.setObjectName("CardMeta")
+                note_lbl.setToolTip("Has a linked note")
+                footer.addWidget(note_lbl)
             if deadline.recurrence != "None":
                 recur = QLabel(f"\u21bb {deadline.recurrence}")
                 recur.setObjectName("CardMeta")

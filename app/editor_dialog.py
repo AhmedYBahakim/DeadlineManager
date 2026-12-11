@@ -16,6 +16,8 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QListWidget,
+    QListWidgetItem,
     QPlainTextEdit,
     QPushButton,
     QTimeEdit,
@@ -24,7 +26,7 @@ from PyQt6.QtWidgets import (
 )
 
 from . import asset_path
-from .models import CATEGORIES, PRIORITIES, RECURRENCES, Deadline
+from .models import CATEGORIES, PRIORITIES, RECURRENCES, Deadline, Note
 from .theme import Theme
 
 
@@ -138,11 +140,13 @@ class DeadlineEditorDialog(QDialog):
         theme: Theme,
         deadline: Optional[Deadline] = None,
         default_date: Optional[date] = None,
+        notes: Optional[list[Note]] = None,
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent)
         self.theme = theme
         self.existing = deadline
+        self._notes = notes or []
         self._result: Optional[Deadline] = None
 
         self.setWindowTitle("Edit deadline" if deadline else "New deadline")
@@ -287,8 +291,35 @@ class DeadlineEditorDialog(QDialog):
         self.description_edit.setPlaceholderText(
             "Add notes, requirements, or a meeting link\u2026"
         )
-        self.description_edit.setFixedHeight(92)
+        self.description_edit.setFixedHeight(76)
         root.addWidget(self.description_edit)
+
+        sub_row = QHBoxLayout()
+        sub_row.setSpacing(6)
+        self.subtask_input = QLineEdit()
+        self.subtask_input.setPlaceholderText("Add a subtask\u2026")
+        self.subtask_input.returnPressed.connect(self._add_subtask)
+        sub_row.addWidget(self.subtask_input, 1)
+        add_sub = QPushButton("Add")
+        add_sub.setObjectName("CardAction")
+        add_sub.setCursor(Qt.CursorShape.PointingHandCursor)
+        add_sub.clicked.connect(self._add_subtask)
+        sub_row.addWidget(add_sub)
+        root.addLayout(sub_row)
+
+        self.subtasks_list = QListWidget()
+        self.subtasks_list.setFixedHeight(76)
+        root.addWidget(self.subtasks_list)
+
+        note_row = QHBoxLayout()
+        note_row.setSpacing(8)
+        note_row.addWidget(field_label("LINKED NOTE"))
+        self.note_combo = QComboBox()
+        self.note_combo.addItem("None", None)
+        for note in self._notes:
+            self.note_combo.addItem(note.display_title(), note.id)
+        note_row.addWidget(self.note_combo, 1)
+        root.addLayout(note_row)
 
         footer = QHBoxLayout()
         footer.setSpacing(8)
@@ -340,6 +371,14 @@ class DeadlineEditorDialog(QDialog):
             self.all_day.setChecked(deadline.all_day)
             self.completed_toggle.setChecked(deadline.completed)
             self._on_completed_toggled(deadline.completed)
+            for item in deadline.subtasks:
+                self._append_subtask_item(
+                    str(item.get("title", "")), bool(item.get("done", False))
+                )
+            if deadline.linked_note_id is not None:
+                idx = self.note_combo.findData(deadline.linked_note_id)
+                if idx >= 0:
+                    self.note_combo.setCurrentIndex(idx)
             return
 
         target = default_date or now.date()
@@ -405,6 +444,33 @@ class DeadlineEditorDialog(QDialog):
                 "This date is already in the past \u2014 it will show as overdue."
             )
 
+    def _add_subtask(self) -> None:
+        text = self.subtask_input.text().strip()
+        if not text:
+            return
+        self._append_subtask_item(text, False)
+        self.subtask_input.clear()
+
+    def _append_subtask_item(self, title: str, done: bool) -> None:
+        item = QListWidgetItem(title)
+        item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+        item.setCheckState(
+            Qt.CheckState.Checked if done else Qt.CheckState.Unchecked
+        )
+        self.subtasks_list.addItem(item)
+
+    def _collect_subtasks(self) -> list[dict[str, object]]:
+        result: list[dict[str, object]] = []
+        for i in range(self.subtasks_list.count()):
+            item = self.subtasks_list.item(i)
+            result.append(
+                {
+                    "title": item.text(),
+                    "done": item.checkState() == Qt.CheckState.Checked,
+                }
+            )
+        return result
+
     # ------------------------------------------------------------------- save
     def _save(self) -> None:
         title = self.title_edit.text().strip()
@@ -439,6 +505,8 @@ class DeadlineEditorDialog(QDialog):
             completed_at=completed_at,
             all_day=self.all_day.isChecked(),
             recurrence=self.recurrence_combo.currentText(),
+            subtasks=self._collect_subtasks(),
+            linked_note_id=self.note_combo.currentData(),
         )
         self.accept()
 

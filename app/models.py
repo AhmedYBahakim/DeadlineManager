@@ -60,7 +60,14 @@ class Deadline:
     completed: bool = False
     completed_at: Optional[datetime] = None
     recurrence: str = "None"
+    subtasks: list[dict[str, object]] = field(default_factory=list)
+    linked_note_id: Optional[int] = None
     id: Optional[int] = None
+
+    def subtasks_progress(self) -> tuple[int, int]:
+        total = len(self.subtasks)
+        done = sum(1 for item in self.subtasks if item.get("done"))
+        return done, total
 
     def touched_description(self, limit: int = 280) -> str:
         """Description trimmed for display inside a card."""

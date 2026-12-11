@@ -647,7 +647,11 @@ class MainWindow(QMainWindow):
         if default_date is None and self.stack.currentIndex() == 1:
             default_date = self._ensure_calendar().selected_date()
         dialog = DeadlineEditorDialog(
-            self.theme, deadline=None, default_date=default_date, parent=self
+            self.theme,
+            deadline=None,
+            default_date=default_date,
+            notes=self.db.all_notes(),
+            parent=self,
         )
         if dialog.exec() == QDialog.DialogCode.Accepted:
             result = dialog.result_deadline()
@@ -657,7 +661,7 @@ class MainWindow(QMainWindow):
 
     def _edit_deadline(self, deadline: Deadline) -> None:
         dialog = DeadlineEditorDialog(
-            self.theme, deadline=deadline, parent=self
+            self.theme, deadline=deadline, notes=self.db.all_notes(), parent=self
         )
         if dialog.exec() == QDialog.DialogCode.Accepted:
             result = dialog.result_deadline()

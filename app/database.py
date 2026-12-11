@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import sqlite3
 from datetime import datetime
@@ -22,7 +23,9 @@ CREATE TABLE IF NOT EXISTS deadlines (
     completed INTEGER NOT NULL DEFAULT 0,
     completed_at TEXT,
     all_day INTEGER NOT NULL DEFAULT 0,
-    recurrence TEXT NOT NULL DEFAULT 'None'
+    recurrence TEXT NOT NULL DEFAULT 'None',
+    subtasks TEXT NOT NULL DEFAULT '[]',
+    linked_note_id INTEGER REFERENCES notes(id) ON DELETE SET NULL
 );
 CREATE TABLE IF NOT EXISTS notes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -43,6 +46,8 @@ _MIGRATIONS = {
     "completed_at": "ALTER TABLE deadlines ADD COLUMN completed_at TEXT",
     "all_day": "ALTER TABLE deadlines ADD COLUMN all_day INTEGER NOT NULL DEFAULT 0",
     "recurrence": "ALTER TABLE deadlines ADD COLUMN recurrence TEXT NOT NULL DEFAULT 'None'",
+    "subtasks": "ALTER TABLE deadlines ADD COLUMN subtasks TEXT NOT NULL DEFAULT '[]'",
+    "linked_note_id": "ALTER TABLE deadlines ADD COLUMN linked_note_id INTEGER",
 }
 
 _NOTE_MIGRATIONS = {
@@ -83,6 +88,8 @@ def _row_to_deadline(row: sqlite3.Row) -> Deadline:
         completed_at=_parse(row["completed_at"]),
         all_day=bool(row["all_day"]),
         recurrence=row["recurrence"] if "recurrence" in row.keys() and row["recurrence"] else "None",
+        subtasks=json.loads(row["subtasks"]) if "subtasks" in row.keys() and row["subtasks"] else [],
+        linked_note_id=row["linked_note_id"] if "linked_note_id" in row.keys() else None,
     )
 
 
@@ -154,8 +161,9 @@ class Database:
                 """
                 INSERT INTO deadlines
                     (title, description, category, due_at, created_at,
-                     priority, completed, completed_at, all_day, recurrence)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     priority, completed, completed_at, all_day, recurrence,
+                     subtasks, linked_note_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     deadline.title,
@@ -170,6 +178,8 @@ class Database:
                     else None,
                     int(deadline.all_day),
                     deadline.recurrence,
+                    json.dumps(deadline.subtasks),
+                    deadline.linked_note_id,
                 ),
             )
         deadline.id = int(cursor.lastrowid or 0)
@@ -184,7 +194,8 @@ class Database:
                 UPDATE deadlines SET
                     title = ?, description = ?, category = ?, due_at = ?,
                     created_at = ?, priority = ?, completed = ?,
-                    completed_at = ?, all_day = ?, recurrence = ?
+                    completed_at = ?, all_day = ?, recurrence = ?,
+                    subtasks = ?, linked_note_id = ?
                 WHERE id = ?
                 """,
                 (
@@ -200,6 +211,8 @@ class Database:
                     else None,
                     int(deadline.all_day),
                     deadline.recurrence,
+                    json.dumps(deadline.subtasks),
+                    deadline.linked_note_id,
                     deadline.id,
                 ),
             )
