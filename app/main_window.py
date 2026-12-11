@@ -28,7 +28,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from . import APP_NAME, asset_path, autostart
+from .backup import create_rolling_backup
 from .calendar_view import CalendarView
 from .database import Database
 from .deadline_card import DeadlineCard, deadline_palette
@@ -67,6 +67,7 @@ class MainWindow(QMainWindow):
     def __init__(self, db: Database) -> None:
         super().__init__()
         self.db = db
+        create_rolling_backup(self.db.path)
         self.settings = QSettings()
         self._load_workflow_settings()
         self.theme = get_theme(str(self.settings.value("appearance/theme", "Light")))
