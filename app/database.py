@@ -103,7 +103,12 @@ class Database:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.connection = sqlite3.connect(str(self.path))
         self.connection.row_factory = sqlite3.Row
+        self.connection.execute("PRAGMA journal_mode=WAL")
+        self.connection.execute("PRAGMA foreign_keys=ON")
         self._migrate()
+
+    def user_version(self) -> int:
+        return int(self.connection.execute("PRAGMA user_version").fetchone()[0])
 
     def _migrate(self) -> None:
         with self.connection:
@@ -130,6 +135,9 @@ class Database:
                 # Seed stable initial ordering for notes created before the
                 # position column existed.
                 self.connection.execute("UPDATE notes SET position = id")
+
+            if self.user_version() < 1:
+                self.connection.execute("PRAGMA user_version = 1")
 
     def all_deadlines(self) -> list[Deadline]:
         rows = self.connection.execute(
