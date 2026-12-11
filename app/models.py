@@ -15,6 +15,7 @@ CATEGORIES: dict[str, str] = {
 }
 
 PRIORITIES: tuple[str, ...] = ("Low", "Normal", "High")
+PRIORITY_ORDER: dict[str, int] = {"High": 0, "Normal": 1, "Low": 2}
 
 GROUP_ORDER: tuple[str, ...] = ("Overdue", "Today", "Tomorrow", "This week", "Later")
 
@@ -200,5 +201,9 @@ def deadline_matches(deadline: Deadline, query: str, category: str) -> bool:
     return query in deadline.title.casefold() or query in deadline.description.casefold()
 
 
-def sort_key(deadline: Deadline) -> tuple[datetime, int]:
-    return deadline.due_at, deadline.id or 0
+def sort_key(deadline: Deadline) -> tuple[datetime, int, int]:
+    return (
+        deadline.due_at,
+        PRIORITY_ORDER.get(deadline.priority, 1),
+        deadline.id or 0,
+    )

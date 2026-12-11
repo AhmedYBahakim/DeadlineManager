@@ -345,10 +345,15 @@ class DeadlineCard(QFrame):
         top.addWidget(chip, 0, Qt.AlignmentFlag.AlignVCenter)
 
         if deadline.priority == "High":
-            high = QLabel("\u25cf")
-            high.setToolTip("High priority")
-            high.setStyleSheet(f"color: {theme.danger}; font-size: 11px;")
-            top.addWidget(high, 0, Qt.AlignmentFlag.AlignVCenter)
+            prio = QLabel("\u25cf")
+            prio.setToolTip("High priority")
+            prio.setStyleSheet(f"color: {theme.danger}; font-size: 11px;")
+            top.addWidget(prio, 0, Qt.AlignmentFlag.AlignVCenter)
+        elif deadline.priority == "Low":
+            prio = QLabel("\u25cb")
+            prio.setToolTip("Low priority")
+            prio.setStyleSheet(f"color: {theme.text_muted}; font-size: 11px;")
+            top.addWidget(prio, 0, Qt.AlignmentFlag.AlignVCenter)
 
         self.title_label = ElidedLabel(deadline.title)
         self.title_label.setObjectName("CardTitle")
