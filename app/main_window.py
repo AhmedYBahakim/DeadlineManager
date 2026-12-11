@@ -28,6 +28,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from . import APP_NAME, asset_path, autostart
 from .backup import create_rolling_backup
 from .calendar_view import CalendarView
 from .database import Database
@@ -854,6 +855,8 @@ class MainWindow(QMainWindow):
         self.settings.setValue("workflow/critical_hours", crit_h)
         self.settings.setValue("workflow/soon_days", soon_d)
         self.settings.setValue("workflow/window_days", win_d)
+        self._sync_startup_button()
+        self.settings.sync()
         self.refresh_all()
 
     def _load_workflow_settings(self) -> None:
@@ -873,5 +876,4 @@ class MainWindow(QMainWindow):
         soon_d = int(self.settings.value("workflow/soon_days", 3))
         win_d = int(self.settings.value("workflow/window_days", 7))
         set_urgency_thresholds(crit_h, soon_d, win_d)
-        self._sync_startup_button()
         self.settings.sync()

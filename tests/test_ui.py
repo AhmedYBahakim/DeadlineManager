@@ -5,6 +5,8 @@ from pathlib import Path
 import pytest
 from PyQt6.QtWidgets import QApplication
 
+from app import APP_NAME
+from app import main_window as main_window_module
 from app.calendar_view import CalendarView
 from app.database import Database
 from app.editor_dialog import DeadlineEditorDialog
@@ -20,6 +22,33 @@ def qapp():
     if app is None:
         app = QApplication([])
     return app
+
+
+class _MemorySettings:
+    """In-memory stand-in for QSettings so tests never touch the registry."""
+
+    def __init__(self) -> None:
+        self._values: dict[str, object] = {}
+
+    def value(self, key: str, default=None):
+        return self._values.get(key, default)
+
+    def setValue(self, key: str, value: object) -> None:
+        self._values[key] = value
+
+    def sync(self) -> None:
+        pass
+
+
+def test_main_window_constructs(qapp, tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(main_window_module, "QSettings", _MemorySettings)
+    db = Database(tmp_path / "startup.db")
+    window = main_window_module.MainWindow(db)
+    assert window.windowTitle() == APP_NAME
+    assert window.startup_button is not None
+    window._force_quit = True
+    window.close()
+    db.close()
 
 
 def test_editor_dialog_completion_toggle(qapp) -> None:
