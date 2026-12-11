@@ -239,6 +239,34 @@ class DeadlineEditorDialog(QDialog):
         due_row.addWidget(self.all_day, 0, Qt.AlignmentFlag.AlignBottom)
         root.addLayout(due_row)
 
+        presets_row = QHBoxLayout()
+        presets_row.setSpacing(4)
+        for label, offset in (("Today", 0), ("Tomorrow", 1), ("+3 days", 3)):
+            btn = QPushButton(label)
+            btn.setObjectName("CardAction")
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.clicked.connect(
+                lambda checked=False, d=offset: self._apply_date_offset(d)
+            )
+            presets_row.addWidget(btn)
+        next_mon = QPushButton("Next Mon")
+        next_mon.setObjectName("CardAction")
+        next_mon.setCursor(Qt.CursorShape.PointingHandCursor)
+        next_mon.clicked.connect(self._apply_next_monday)
+        presets_row.addWidget(next_mon)
+        presets_row.addStretch()
+        for label, hour, minute in (("5:00 PM", 17, 0), ("11:59 PM", 23, 59)):
+            btn = QPushButton(label)
+            btn.setObjectName("CardAction")
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.clicked.connect(
+                lambda checked=False, h=hour, m=minute: self._apply_time_preset(
+                    h, m
+                )
+            )
+            presets_row.addWidget(btn)
+        root.addLayout(presets_row)
+
         self.warning = QLabel()
         self.warning.setObjectName("WarnText")
         self.warning.setWordWrap(True)
@@ -330,6 +358,21 @@ class DeadlineEditorDialog(QDialog):
         self.completed_toggle.setText(
             "\u2713 Completed" if checked else "Mark completed"
         )
+
+    def _apply_date_offset(self, days: int) -> None:
+        target = date.today() + timedelta(days=days)
+        self.date_edit.setDate(QDate(target.year, target.month, target.day))
+
+    def _apply_next_monday(self) -> None:
+        today = date.today()
+        days_ahead = (7 - today.weekday()) % 7 or 7
+        target = today + timedelta(days=days_ahead)
+        self.date_edit.setDate(QDate(target.year, target.month, target.day))
+
+    def _apply_time_preset(self, hour: int, minute: int) -> None:
+        if self.all_day.isChecked():
+            self.all_day.setChecked(False)
+        self.time_edit.setTime(QTime(hour, minute))
 
     def _clear_title_error(self) -> None:
         if self.title_error.isVisible():
