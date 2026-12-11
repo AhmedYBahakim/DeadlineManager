@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import textwrap
-from datetime import datetime
+from datetime import date, datetime
 from typing import Callable, Optional
 
 from PyQt6.QtCore import QEvent, QSettings, QSize, Qt, QTimer
@@ -70,6 +70,7 @@ class MainWindow(QMainWindow):
         self.completed_expanded = False
         self._active_cards: list[DeadlineCard] = []
         self._ready = False
+        self._last_tick_date = date.today()
 
         self.setWindowTitle(APP_NAME)
         self.setMinimumSize(960, 640)
@@ -623,6 +624,11 @@ class MainWindow(QMainWindow):
             card.refresh(now, scale, palette.get(id(card.deadline)))
         if regroup:
             self._rebuild_timeline(items)
+        today = now.date()
+        if today != self._last_tick_date:
+            self._last_tick_date = today
+            if self.calendar is not None:
+                self.calendar.reload(items)
         self._update_status(items)
 
     # --------------------------------------------------------------- actions
