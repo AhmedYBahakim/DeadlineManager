@@ -387,8 +387,17 @@ class CalendarView(QWidget):
                 )
                 layout.addWidget(chip)
             if len(items) > 3:
-                more = QLabel(f"+{len(items) - 3} more")
+                more = QPushButton(f"+{len(items) - 3} more")
                 more.setObjectName("MoreLabel")
+                more.setFlat(True)
+                more.setCursor(Qt.CursorShape.PointingHandCursor)
+                more.setStyleSheet("text-align: left; border: none; padding: 0px;")
+                more.setToolTip(
+                    f"Show all {len(items)} items for {day.strftime('%b %d')}"
+                )
+                more.clicked.connect(
+                    lambda checked=False, d=day: self._on_day_clicked(d)
+                )
                 layout.addWidget(more)
         layout.addStretch()
         return cell
