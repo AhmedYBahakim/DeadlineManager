@@ -126,6 +126,15 @@ def _arrow_path(theme: Theme) -> str:
     return asset_path(name).as_posix()
 
 
+def _arrow_up_path(theme: Theme) -> str:
+    name = (
+        "chevron_up_dark_theme.png"
+        if theme.is_dark
+        else "chevron_up_light_theme.png"
+    )
+    return asset_path(name).as_posix()
+
+
 def calendar_chip_style(theme: Theme, category: str) -> str:
     from .models import CATEGORIES
 
@@ -179,6 +188,7 @@ def _stones(theme: Theme) -> dict[str, str]:
 def stylesheet(theme: Theme) -> str:
     s = _stones(theme)
     arrow = _arrow_path(theme)
+    arrow_up = _arrow_up_path(theme)
     return f"""
 /* ---------- base ---------- */
 QMainWindow, QDialog {{
@@ -326,6 +336,42 @@ QPushButton#DateButton:hover {{
 QDateEdit:disabled, QTimeEdit:disabled {{
     color: {s["muted"]};
     background: {s["surface_alt"]};
+}}
+QSpinBox#ThresholdSpin {{
+    padding-right: 28px;
+}}
+QSpinBox#ThresholdSpin::up-button,
+QSpinBox#ThresholdSpin::down-button {{
+    subcontrol-origin: border;
+    width: 22px;
+    background: {s["surface_alt"]};
+    border-left: 1px solid {s["border"]};
+}}
+QSpinBox#ThresholdSpin::up-button {{
+    subcontrol-position: top right;
+    border-top-right-radius: 8px;
+}}
+QSpinBox#ThresholdSpin::down-button {{
+    subcontrol-position: bottom right;
+    border-bottom-right-radius: 8px;
+}}
+QSpinBox#ThresholdSpin::up-button:hover,
+QSpinBox#ThresholdSpin::down-button:hover {{
+    background: {s["surface_hover"]};
+}}
+QSpinBox#ThresholdSpin::up-button:pressed,
+QSpinBox#ThresholdSpin::down-button:pressed {{
+    background: {s["border"]};
+}}
+QSpinBox#ThresholdSpin::up-arrow {{
+    image: url("{arrow_up}");
+    width: 14px;
+    height: 9px;
+}}
+QSpinBox#ThresholdSpin::down-arrow {{
+    image: url("{arrow}");
+    width: 14px;
+    height: 9px;
 }}
 
 /* ---------- buttons ---------- */

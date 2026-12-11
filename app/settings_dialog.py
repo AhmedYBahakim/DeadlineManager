@@ -182,6 +182,9 @@ class SettingsDialog(QDialog):
         self.window_spin.setRange(1, 60)
         self.window_spin.setValue(PROGRESS_WINDOW_DAYS)
         self.window_spin.setSuffix(" d")
+        for spin in (self.critical_spin, self.soon_spin, self.window_spin):
+            spin.setObjectName("ThresholdSpin")
+            spin.setMinimumWidth(86)
         for lbl, spin in (
             ("Critical <", self.critical_spin),
             ("Soon <", self.soon_spin),
