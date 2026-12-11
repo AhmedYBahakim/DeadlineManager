@@ -7,6 +7,7 @@ from typing import Optional
 
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtWidgets import (
+    QAbstractItemView,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -17,6 +18,7 @@ from PyQt6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QSplitter,
+    QTextBrowser,
     QVBoxLayout,
     QWidget,
 )
@@ -84,6 +86,8 @@ class NotesView(QWidget):
         self.note_list.setHorizontalScrollBarPolicy(
             Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         )
+        self.note_list.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
+        self.note_list.model().rowsMoved.connect(self._on_rows_moved)
         self.note_list.currentItemChanged.connect(self._on_note_selected)
         side.addWidget(self.note_list, 1)
         splitter = QSplitter(Qt.Orientation.Horizontal)
@@ -110,6 +114,12 @@ class NotesView(QWidget):
         self.body_edit.textChanged.connect(self._on_editor_changed)
         edit.addWidget(self.body_edit, 1)
 
+        self.preview_view = QTextBrowser()
+        self.preview_view.setObjectName("NoteBody")
+        self.preview_view.setOpenExternalLinks(True)
+        self.preview_view.setVisible(False)
+        edit.addWidget(self.preview_view, 1)
+
         footer = QHBoxLayout()
         footer.setSpacing(6)
         self.status_label = QLabel()
@@ -117,6 +127,14 @@ class NotesView(QWidget):
         self.status_label.setStyleSheet("font-size: 11px;")
         footer.addWidget(self.status_label)
         footer.addStretch()
+
+        self.preview_button = QPushButton("Preview")
+        self.preview_button.setObjectName("CardAction")
+        self.preview_button.setCheckable(True)
+        self.preview_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.preview_button.setToolTip("Toggle Markdown preview")
+        self.preview_button.toggled.connect(self._toggle_preview)
+        footer.addWidget(self.preview_button)
 
         self.move_up_button = QPushButton("\u2191 Up")
         self.move_up_button.setObjectName("CardAction")
@@ -351,6 +369,32 @@ class NotesView(QWidget):
                     self.title_edit.text(), self.current_note.pinned
                 )
             )
+
+    def _toggle_preview(self, checked: bool) -> None:
+        if checked:
+            self.preview_view.setMarkdown(self.body_edit.toPlainText())
+        self.body_edit.setVisible(not checked)
+        self.preview_view.setVisible(checked)
+
+    def _on_rows_moved(self) -> None:
+        if self._loading:
+            return
+        for idx in range(self.note_list.count()):
+            item = self.note_list.item(idx)
+            note = item.data(Qt.ItemDataRole.UserRole)
+            if isinstance(note, Note) and note.position != idx:
+                note.position = idx
+                self.db.update_note(note)
+
+    def _update_note_meta(self, prefix: str = "Saved") -> None:
+        if self.current_note is None:
+            self.status_label.setText("")
+            return
+        words = len(self.body_edit.toPlainText().split())
+        stamp = self.current_note.updated_at.strftime("%b %d, %H:%M")
+        self.status_label.setText(
+            f"{prefix}  \u00b7  Updated {stamp}  \u00b7  {words} words"
+        )
 
     def _flush_save(self) -> None:
         self._save_timer.stop()
