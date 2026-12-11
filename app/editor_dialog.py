@@ -8,6 +8,7 @@ from typing import Optional
 from PyQt6.QtCore import QDate, QPoint, QSize, QTime, Qt
 from PyQt6.QtGui import QColor, QIcon, QKeySequence, QPainter, QPixmap, QShortcut
 from PyQt6.QtWidgets import (
+    QAbstractItemView,
     QAbstractSpinBox,
     QCalendarWidget,
     QComboBox,
@@ -254,21 +255,11 @@ class DeadlineEditorDialog(QDialog):
 
         presets_row = QHBoxLayout()
         presets_row.setSpacing(4)
-        for label, offset in (("Today", 0), ("Tomorrow", 1), ("+3 days", 3)):
-            btn = QPushButton(label)
-            btn.setObjectName("CardAction")
-            btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn.clicked.connect(
-                lambda checked=False, d=offset: self._apply_date_offset(d)
-            )
-            presets_row.addWidget(btn)
-        next_mon = QPushButton("Next Mon")
-        next_mon.setObjectName("CardAction")
-        next_mon.setCursor(Qt.CursorShape.PointingHandCursor)
-        next_mon.clicked.connect(self._apply_next_monday)
-        presets_row.addWidget(next_mon)
-        presets_row.addStretch()
-        for label, hour, minute in (("5:00 PM", 17, 0), ("11:59 PM", 23, 59)):
+        for label, hour, minute in (
+            ("12:00 AM", 0, 0),
+            ("5:00 PM", 17, 0),
+            ("11:59 PM", 23, 59),
+        ):
             btn = QPushButton(label)
             btn.setObjectName("CardAction")
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -278,6 +269,7 @@ class DeadlineEditorDialog(QDialog):
                 )
             )
             presets_row.addWidget(btn)
+        presets_row.addStretch()
         root.addLayout(presets_row)
 
         self.warning = QLabel()
@@ -305,11 +297,37 @@ class DeadlineEditorDialog(QDialog):
         add_sub.setCursor(Qt.CursorShape.PointingHandCursor)
         add_sub.clicked.connect(self._add_subtask)
         sub_row.addWidget(add_sub)
+
+        self.remove_sub_button = QPushButton("Remove")
+        self.remove_sub_button.setObjectName("CardAction")
+        self.remove_sub_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.remove_sub_button.setEnabled(False)
+        self.remove_sub_button.setToolTip(
+            "Remove the selected subtask (or press Delete)"
+        )
+        self.remove_sub_button.clicked.connect(self._remove_selected_subtasks)
+        sub_row.addWidget(self.remove_sub_button)
         root.addLayout(sub_row)
 
         self.subtasks_list = QListWidget()
         self.subtasks_list.setFixedHeight(76)
+        self.subtasks_list.setSelectionMode(
+            QAbstractItemView.SelectionMode.ExtendedSelection
+        )
+        self.subtasks_list.itemSelectionChanged.connect(
+            self._update_remove_sub_button
+        )
+        self.subtasks_list.setToolTip(
+            "Select a subtask and click Remove, or press Delete"
+        )
         root.addWidget(self.subtasks_list)
+
+        delete_shortcut = QShortcut(
+            QKeySequence(QKeySequence.StandardKey.Delete), self.subtasks_list
+        )
+        delete_shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        delete_shortcut.activated.connect(self._remove_selected_subtasks)
+        self._subtask_delete_shortcut = delete_shortcut
 
         note_row = QHBoxLayout()
         note_row.setSpacing(8)
@@ -409,16 +427,6 @@ class DeadlineEditorDialog(QDialog):
             "\u2713 Completed" if checked else "Mark completed"
         )
 
-    def _apply_date_offset(self, days: int) -> None:
-        target = date.today() + timedelta(days=days)
-        self.date_edit.setDate(QDate(target.year, target.month, target.day))
-
-    def _apply_next_monday(self) -> None:
-        today = date.today()
-        days_ahead = (7 - today.weekday()) % 7 or 7
-        target = today + timedelta(days=days_ahead)
-        self.date_edit.setDate(QDate(target.year, target.month, target.day))
-
     def _apply_time_preset(self, hour: int, minute: int) -> None:
         if self.all_day.isChecked():
             self.all_day.setChecked(False)
@@ -458,6 +466,21 @@ class DeadlineEditorDialog(QDialog):
             Qt.CheckState.Checked if done else Qt.CheckState.Unchecked
         )
         self.subtasks_list.addItem(item)
+
+    def _update_remove_sub_button(self) -> None:
+        self.remove_sub_button.setEnabled(bool(self.subtasks_list.selectedItems()))
+
+    def _remove_selected_subtasks(self) -> None:
+        rows = sorted(
+            {
+                self.subtasks_list.row(item)
+                for item in self.subtasks_list.selectedItems()
+            },
+            reverse=True,
+        )
+        for row in rows:
+            self.subtasks_list.takeItem(row)
+        self._update_remove_sub_button()
 
     def _collect_subtasks(self) -> list[dict[str, object]]:
         result: list[dict[str, object]] = []

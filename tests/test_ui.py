@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtWidgets import QApplication, QPushButton
 
 from app import APP_NAME
 from app import main_window as main_window_module
@@ -71,6 +71,32 @@ def test_editor_dialog_completion_toggle(qapp) -> None:
     assert result is not None
     assert result.completed is True
     assert result.completed_at is not None
+
+
+def test_editor_dialog_subtask_removal_and_time_presets(qapp) -> None:
+    dialog = DeadlineEditorDialog(DARK)
+    preset_texts = [button.text() for button in dialog.findChildren(QPushButton)]
+    assert "Today" not in preset_texts
+    assert "Tomorrow" not in preset_texts
+    assert "+3 days" not in preset_texts
+    assert "Next Mon" not in preset_texts
+    assert "12:00 AM" in preset_texts
+
+    dialog.subtask_input.setText("Draft")
+    dialog._add_subtask()
+    dialog.subtask_input.setText("Review")
+    dialog._add_subtask()
+    assert dialog.subtasks_list.count() == 2
+
+    dialog.subtasks_list.item(0).setSelected(True)
+    assert dialog.remove_sub_button.isEnabled()
+    dialog._remove_selected_subtasks()
+    assert dialog.subtasks_list.count() == 1
+    assert dialog.subtasks_list.item(0).text() == "Review"
+
+    dialog._apply_time_preset(0, 0)
+    assert dialog.time_edit.time().hour() == 0
+    assert dialog.time_edit.time().minute() == 0
 
 
 def test_calendar_and_notes_filtering(qapp, tmp_path: Path) -> None:
