@@ -10,15 +10,7 @@ if errorlevel 1 (
     if errorlevel 1 goto :failed
 )
 
-python -m PyInstaller ^
-    --noconfirm ^
-    --clean ^
-    --windowed ^
-    --onedir ^
-    --name DeadlineManager ^
-    --icon "assets\icon.ico" ^
-    --add-data "assets;assets" ^
-    main.py
+python -m PyInstaller --noconfirm --clean DeadlineManager.spec
 if errorlevel 1 goto :failed
 
 echo.
