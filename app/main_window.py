@@ -351,6 +351,7 @@ class MainWindow(QMainWindow):
         self.calendar.add_requested.connect(self._new_deadline)
         self.calendar.edit_requested.connect(self._edit_deadline)
         self.calendar.delete_requested.connect(self._delete_deadline)
+        self.calendar.toggle_requested.connect(self._toggle_deadline)
         self.stack.insertWidget(1, self.calendar)
         self.stack.removeWidget(self.calendar_placeholder)
         self.calendar_placeholder.deleteLater()

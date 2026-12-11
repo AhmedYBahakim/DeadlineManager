@@ -255,6 +255,12 @@ class DeadlineEditorDialog(QDialog):
 
         footer = QHBoxLayout()
         footer.setSpacing(8)
+        self.completed_toggle = QPushButton("Mark completed")
+        self.completed_toggle.setObjectName("Toggle")
+        self.completed_toggle.setCheckable(True)
+        self.completed_toggle.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.completed_toggle.toggled.connect(self._on_completed_toggled)
+        footer.addWidget(self.completed_toggle)
         footer.addStretch()
         cancel = QPushButton("Cancel")
         cancel.setObjectName("Ghost")
@@ -293,6 +299,8 @@ class DeadlineEditorDialog(QDialog):
                 QTime(deadline.due_at.hour, deadline.due_at.minute)
             )
             self.all_day.setChecked(deadline.all_day)
+            self.completed_toggle.setChecked(deadline.completed)
+            self._on_completed_toggled(deadline.completed)
             return
 
         target = default_date or now.date()
@@ -317,6 +325,11 @@ class DeadlineEditorDialog(QDialog):
     def _on_all_day(self, checked: bool) -> None:
         self.time_edit.setEnabled(not checked)
         self.all_day.setText("\u2713 All day" if checked else "All day")
+
+    def _on_completed_toggled(self, checked: bool) -> None:
+        self.completed_toggle.setText(
+            "\u2713 Completed" if checked else "Mark completed"
+        )
 
     def _clear_title_error(self) -> None:
         if self.title_error.isVisible():
@@ -351,6 +364,15 @@ class DeadlineEditorDialog(QDialog):
 
         due_at = self._candidate_due()
         existing = self.existing
+        completed = self.completed_toggle.isChecked()
+        if completed:
+            completed_at = (
+                existing.completed_at
+                if existing and existing.completed and existing.completed_at
+                else datetime.now()
+            )
+        else:
+            completed_at = None
         self._result = Deadline(
             id=existing.id if existing else None,
             title=title,
@@ -359,8 +381,8 @@ class DeadlineEditorDialog(QDialog):
             priority=self.priority_combo.currentText(),
             due_at=due_at,
             created_at=existing.created_at if existing else datetime.now(),
-            completed=existing.completed if existing else False,
-            completed_at=existing.completed_at if existing else None,
+            completed=completed,
+            completed_at=completed_at,
             all_day=self.all_day.isChecked(),
         )
         self.accept()

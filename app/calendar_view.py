@@ -77,6 +77,7 @@ class DayCell(QFrame):
 class SideEntry(QFrame):
     edit_requested = pyqtSignal(object)
     delete_requested = pyqtSignal(object)
+    toggle_requested = pyqtSignal(object)
 
     def __init__(
         self,
@@ -124,6 +125,11 @@ class SideEntry(QFrame):
         meta.setObjectName("CardMeta")
         bottom.addWidget(meta)
         bottom.addStretch()
+        toggle = QPushButton("Reopen" if deadline.completed else "Done")
+        toggle.setObjectName("CardAction")
+        toggle.setCursor(Qt.CursorShape.PointingHandCursor)
+        toggle.clicked.connect(lambda: self.toggle_requested.emit(deadline))
+        bottom.addWidget(toggle)
         edit = QPushButton("Edit")
         edit.setObjectName("CardAction")
         edit.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -143,6 +149,7 @@ class CalendarView(QWidget):
     add_requested = pyqtSignal(object)
     edit_requested = pyqtSignal(object)
     delete_requested = pyqtSignal(object)
+    toggle_requested = pyqtSignal(object)
 
     def __init__(
         self,
@@ -404,6 +411,7 @@ class CalendarView(QWidget):
                 entry = SideEntry(deadline, self.theme)
                 entry.edit_requested.connect(self.edit_requested.emit)
                 entry.delete_requested.connect(self.delete_requested.emit)
+                entry.toggle_requested.connect(self.toggle_requested.emit)
                 self.entries_layout.addWidget(entry)
         self.entries_layout.addStretch()
 
