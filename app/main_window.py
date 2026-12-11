@@ -35,10 +35,12 @@ from .models import (
     CATEGORIES,
     GROUP_ORDER,
     Deadline,
+    apply_custom_categories,
     deadline_matches,
     group_for,
     next_occurrence,
     progress_scale,
+    set_urgency_thresholds,
     sort_key,
 )
 from .notes_view import NotesView
@@ -64,6 +66,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.db = db
         self.settings = QSettings()
+        self._load_workflow_settings()
         self.theme = get_theme(str(self.settings.value("appearance/theme", "Light")))
         self.default_view = str(
             self.settings.value("general/default_view", "Timeline")
@@ -741,7 +744,49 @@ class MainWindow(QMainWindow):
             self._update_settings_icon()
             if self.calendar is not None:
                 self.calendar.set_theme(new_theme)
-            self._rebuild_timeline()
-            self._update_status()
+
+        cats = values.get("categories")
+        if isinstance(cats, dict):
+            apply_custom_categories(cats)
+            self.settings.setValue(
+                "workflow/categories",
+                "\n".join(f"{k}: {v}" for k, v in CATEGORIES.items()),
+            )
+            current_cat = self.filter_combo.currentText()
+            self.filter_combo.blockSignals(True)
+            self.filter_combo.clear()
+            self.filter_combo.addItem("All categories")
+            for name in CATEGORIES:
+                self.filter_combo.addItem(name)
+            idx = self.filter_combo.findText(current_cat)
+            self.filter_combo.setCurrentIndex(max(0, idx))
+            self.filter_combo.blockSignals(False)
+
+        crit_h = int(values.get("critical_hours", 24))
+        soon_d = int(values.get("soon_days", 3))
+        win_d = int(values.get("window_days", 7))
+        set_urgency_thresholds(crit_h, soon_d, win_d)
+        self.settings.setValue("workflow/critical_hours", crit_h)
+        self.settings.setValue("workflow/soon_days", soon_d)
+        self.settings.setValue("workflow/window_days", win_d)
+        self.refresh_all()
+
+    def _load_workflow_settings(self) -> None:
+        raw_cats = str(self.settings.value("workflow/categories", ""))
+        if raw_cats:
+            parsed: dict[str, str] = {}
+            for raw in raw_cats.splitlines():
+                if ":" not in raw:
+                    continue
+                name, color = raw.split(":", 1)
+                name, color = name.strip(), color.strip()
+                if name and color.startswith("#") and len(color) in (4, 7):
+                    parsed[name] = color
+            if parsed:
+                apply_custom_categories(parsed)
+        crit_h = int(self.settings.value("workflow/critical_hours", 24))
+        soon_d = int(self.settings.value("workflow/soon_days", 3))
+        win_d = int(self.settings.value("workflow/window_days", 7))
+        set_urgency_thresholds(crit_h, soon_d, win_d)
         self._sync_startup_button()
         self.settings.sync()

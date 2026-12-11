@@ -13,12 +13,20 @@ from PyQt6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QPlainTextEdit,
     QPushButton,
+    QSpinBox,
     QVBoxLayout,
     QWidget,
 )
 
 from . import VERSION, autostart
+from .models import (
+    CATEGORIES,
+    PROGRESS_WINDOW_DAYS,
+    URGENCY_CRITICAL_HOURS,
+    URGENCY_SOON_DAYS,
+)
 from .theme import Theme
 
 
@@ -143,6 +151,47 @@ class SettingsDialog(QDialog):
         data_layout.addLayout(open_row)
         root.addWidget(data)
 
+        workflow = QFrame()
+        workflow.setObjectName("SettingGroup")
+        wf_layout = QVBoxLayout(workflow)
+        wf_layout.setContentsMargins(14, 12, 14, 12)
+        wf_layout.setSpacing(8)
+        wf_title = QLabel("Categories & Urgency Windows")
+        wf_title.setObjectName("SettingTitle")
+        wf_layout.addWidget(wf_title)
+
+        self.categories_edit = QPlainTextEdit()
+        self.categories_edit.setFixedHeight(78)
+        self.categories_edit.setToolTip("One category per line: Name: #hexcolor")
+        self.categories_edit.setPlainText(
+            "\n".join(f"{name}: {color}" for name, color in CATEGORIES.items())
+        )
+        wf_layout.addWidget(self.categories_edit)
+
+        thresh_row = QHBoxLayout()
+        thresh_row.setSpacing(10)
+        self.critical_spin = QSpinBox()
+        self.critical_spin.setRange(1, 168)
+        self.critical_spin.setValue(URGENCY_CRITICAL_HOURS)
+        self.critical_spin.setSuffix(" h")
+        self.soon_spin = QSpinBox()
+        self.soon_spin.setRange(1, 30)
+        self.soon_spin.setValue(URGENCY_SOON_DAYS)
+        self.soon_spin.setSuffix(" d")
+        self.window_spin = QSpinBox()
+        self.window_spin.setRange(1, 60)
+        self.window_spin.setValue(PROGRESS_WINDOW_DAYS)
+        self.window_spin.setSuffix(" d")
+        for lbl, spin in (
+            ("Critical <", self.critical_spin),
+            ("Soon <", self.soon_spin),
+            ("Window", self.window_spin),
+        ):
+            thresh_row.addWidget(QLabel(lbl))
+            thresh_row.addWidget(spin)
+        wf_layout.addLayout(thresh_row)
+        root.addWidget(workflow)
+
         footer = QHBoxLayout()
         footer.setSpacing(8)
         about = QLabel(f"Deadline Manager {VERSION} \u00b7 stored only on this device")
@@ -178,9 +227,26 @@ class SettingsDialog(QDialog):
             else "Deadline Manager will not open automatically."
         )
 
+    def _parse_categories(self) -> dict[str, str]:
+        parsed: dict[str, str] = {}
+        for raw in self.categories_edit.toPlainText().splitlines():
+            line = raw.strip()
+            if not line or ":" not in line:
+                continue
+            name, color = line.split(":", 1)
+            name = name.strip()
+            color = color.strip()
+            if name and color.startswith("#") and len(color) in (4, 7):
+                parsed[name] = color
+        return parsed
+
     def values(self) -> dict[str, object]:
         return {
             "theme": self.theme_combo.currentText(),
             "default_view": self.view_combo.currentText(),
             "autostart": self.startup_toggle.isChecked(),
+            "categories": self._parse_categories(),
+            "critical_hours": self.critical_spin.value(),
+            "soon_days": self.soon_spin.value(),
+            "window_days": self.window_spin.value(),
         }

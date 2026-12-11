@@ -6,13 +6,38 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Optional
 
-CATEGORIES: dict[str, str] = {
+DEFAULT_CATEGORIES: dict[str, str] = {
     "Assignment": "#4c82f7",
     "Test": "#e2536b",
     "Meeting": "#26a679",
     "Personal": "#9b6cf0",
     "Other": "#7b8794",
 }
+
+CATEGORIES: dict[str, str] = dict(DEFAULT_CATEGORIES)
+
+URGENCY_CRITICAL_HOURS: int = 24
+URGENCY_SOON_DAYS: int = 3
+PROGRESS_WINDOW_DAYS: int = 7
+
+
+def apply_custom_categories(mapping: dict[str, str]) -> None:
+    CATEGORIES.clear()
+    if mapping:
+        CATEGORIES.update(mapping)
+    else:
+        CATEGORIES.update(DEFAULT_CATEGORIES)
+
+
+def set_urgency_thresholds(
+    critical_hours: int = 24,
+    soon_days: int = 3,
+    window_days: int = 7,
+) -> None:
+    global URGENCY_CRITICAL_HOURS, URGENCY_SOON_DAYS, PROGRESS_WINDOW_DAYS
+    URGENCY_CRITICAL_HOURS = max(1, critical_hours)
+    URGENCY_SOON_DAYS = max(1, soon_days)
+    PROGRESS_WINDOW_DAYS = max(1, window_days)
 
 PRIORITIES: tuple[str, ...] = ("Low", "Normal", "High")
 PRIORITY_ORDER: dict[str, int] = {"High": 0, "Normal": 1, "Low": 2}
@@ -133,9 +158,9 @@ def urgency_state(deadline: Deadline, now: Optional[datetime] = None) -> str:
     seconds = (deadline.due_at - now).total_seconds()
     if seconds <= 0:
         return "overdue"
-    if seconds < 24 * 3600:
+    if seconds < URGENCY_CRITICAL_HOURS * 3600:
         return "critical"
-    if seconds < 3 * 24 * 3600:
+    if seconds < URGENCY_SOON_DAYS * 24 * 3600:
         return "soon"
     return "calm"
 
@@ -177,7 +202,7 @@ def progress_scale(
     """
     now = now or datetime.now()
     farthest = max((remaining_seconds(d, now) for d in deadlines), default=0.0)
-    return max(PROGRESS_WINDOW.total_seconds(), farthest)
+    return max(float(PROGRESS_WINDOW_DAYS * 24 * 3600), farthest)
 
 
 def remaining_fraction(
