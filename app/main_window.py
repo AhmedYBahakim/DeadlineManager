@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta
 from typing import Callable, Optional
 
 from PyQt6.QtCore import QEvent, QSettings, QSize, Qt, QTimer
-from PyQt6.QtGui import QColor, QIcon, QKeySequence, QShortcut
+from PyQt6.QtGui import QAction, QColor, QIcon, QKeySequence, QShortcut
 from PyQt6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -18,10 +18,12 @@ from PyQt6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QPushButton,
     QScrollArea,
     QStackedWidget,
+    QSystemTrayIcon,
     QVBoxLayout,
     QWidget,
 )
@@ -75,6 +77,8 @@ class MainWindow(QMainWindow):
         self._active_cards: list[DeadlineCard] = []
         self._ready = False
         self._last_tick_date = date.today()
+        self._force_quit = False
+        self.tray: Optional[QSystemTrayIcon] = None
 
         self.setWindowTitle(APP_NAME)
         self.setMinimumSize(640, 480)
@@ -82,6 +86,7 @@ class MainWindow(QMainWindow):
 
         apply_theme(QApplication.instance(), self.theme)
         self._build()
+        self._setup_tray()
         self._restore_geometry()
         QTimer.singleShot(0, self._initial_refresh)
         self._start_timer()
@@ -326,7 +331,56 @@ class MainWindow(QMainWindow):
             self.notes.flush()
         self.settings.setValue("window/geometry", self.saveGeometry())
         self.settings.sync()
+        if (
+            not self._force_quit
+            and self.tray is not None
+            and self.tray.isVisible()
+        ):
+            self.hide()
+            event.ignore()
+            return
         super().closeEvent(event)
+
+    def _setup_tray(self) -> None:
+        if not QSystemTrayIcon.isSystemTrayAvailable():
+            return
+        tray = QSystemTrayIcon(QIcon(str(asset_path("icon.ico"))), self)
+        tray.setToolTip("Deadline Manager")
+        menu = QMenu(self)
+        show_act = QAction("Show / Hide", self)
+        show_act.triggered.connect(self._toggle_window_visibility)
+        menu.addAction(show_act)
+        add_act = QAction("New deadline\u2026", self)
+        add_act.triggered.connect(lambda: (self._show_from_tray(), self._new_deadline()))
+        menu.addAction(add_act)
+        menu.addSeparator()
+        quit_act = QAction("Quit", self)
+        quit_act.triggered.connect(self._quit_app)
+        menu.addAction(quit_act)
+        tray.setContextMenu(menu)
+        tray.activated.connect(
+            lambda reason: self._show_from_tray()
+            if reason == QSystemTrayIcon.ActivationReason.Trigger
+            else None
+        )
+        tray.show()
+        self.tray = tray
+
+    def _show_from_tray(self) -> None:
+        self.showNormal()
+        self.activateWindow()
+
+    def _toggle_window_visibility(self) -> None:
+        if self.isVisible():
+            self.hide()
+        else:
+            self._show_from_tray()
+
+    def _quit_app(self) -> None:
+        self._force_quit = True
+        if self.tray is not None:
+            self.tray.hide()
+        self.close()
 
     def changeEvent(self, event) -> None:  # noqa: N802 - Qt naming
         if event.type() == QEvent.Type.ActivationChange and self.isActiveWindow():
@@ -638,6 +692,32 @@ class MainWindow(QMainWindow):
             self._last_tick_date = today
             if self.calendar is not None:
                 self.calendar.reload(items)
+        self._check_notifications(items, now)
+
+    def _check_notifications(
+        self, items: list[Deadline], now: datetime
+    ) -> None:
+        if self.tray is None or not QSystemTrayIcon.supportsMessages():
+            return
+        for d in items:
+            if d.completed or d.id is None:
+                continue
+            secs = (d.due_at - now).total_seconds()
+            kind = None
+            if secs <= 0:
+                kind = "due"
+            elif secs <= 3600:
+                kind = "1h"
+            elif secs <= 24 * 3600:
+                kind = "24h"
+            if kind and not self.db.has_notified(d.id, kind):
+                self.db.mark_notified(d.id, kind)
+                msg = (
+                    "Due now!"
+                    if kind == "due"
+                    else f"Due in {'< 1 hour' if kind == '1h' else '< 24 hours'}"
+                )
+                self.tray.showMessage(d.title, msg)
         self._update_status(items)
 
     # --------------------------------------------------------------- actions

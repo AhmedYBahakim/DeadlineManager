@@ -36,6 +36,13 @@ CREATE TABLE IF NOT EXISTS notes (
     pinned INTEGER NOT NULL DEFAULT 0,
     position INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS notifications_sent (
+    deadline_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    sent_at TEXT NOT NULL,
+    PRIMARY KEY (deadline_id, kind),
+    FOREIGN KEY (deadline_id) REFERENCES deadlines(id) ON DELETE CASCADE
+);
 """
 
 _MIGRATIONS = {
@@ -119,6 +126,20 @@ class Database:
 
     def user_version(self) -> int:
         return int(self.connection.execute("PRAGMA user_version").fetchone()[0])
+
+    def has_notified(self, deadline_id: int, kind: str) -> bool:
+        row = self.connection.execute(
+            "SELECT 1 FROM notifications_sent WHERE deadline_id = ? AND kind = ?",
+            (deadline_id, kind),
+        ).fetchone()
+        return row is not None
+
+    def mark_notified(self, deadline_id: int, kind: str) -> None:
+        with self.connection:
+            self.connection.execute(
+                "INSERT OR IGNORE INTO notifications_sent (deadline_id, kind, sent_at) VALUES (?, ?, ?)",
+                (deadline_id, kind, datetime.now().isoformat(timespec="seconds")),
+            )
 
     def _migrate(self) -> None:
         with self.connection:
