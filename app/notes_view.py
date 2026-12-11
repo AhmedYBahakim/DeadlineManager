@@ -161,7 +161,7 @@ class NotesView(QWidget):
             q = self._search_query
             notes = [
                 n for n in notes
-                if q in n.title.lower() or q in n.content.lower()
+                if q in n.title.lower() or q in n.body.lower()
             ]
         current_id = (
             select_id
