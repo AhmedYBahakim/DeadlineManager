@@ -16,6 +16,7 @@ from PyQt6.QtWidgets import (
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
+    QSplitter,
     QVBoxLayout,
     QWidget,
 )
@@ -58,7 +59,7 @@ class NotesView(QWidget):
 
         sidebar = QFrame()
         sidebar.setObjectName("SidePanel")
-        sidebar.setFixedWidth(270)
+        sidebar.setMinimumWidth(190)
         side = QVBoxLayout(sidebar)
         side.setContentsMargins(14, 12, 14, 12)
         side.setSpacing(8)
@@ -85,7 +86,9 @@ class NotesView(QWidget):
         )
         self.note_list.currentItemChanged.connect(self._on_note_selected)
         side.addWidget(self.note_list, 1)
-        root.addWidget(sidebar)
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        splitter.setChildrenCollapsible(False)
+        splitter.addWidget(sidebar)
 
         editor = QFrame()
         editor.setObjectName("NoteEditor")
@@ -144,7 +147,11 @@ class NotesView(QWidget):
         footer.addWidget(self.delete_button)
         edit.addLayout(footer)
 
-        root.addWidget(editor, 1)
+        splitter.addWidget(editor)
+        splitter.setStretchFactor(0, 0)
+        splitter.setStretchFactor(1, 1)
+        splitter.setSizes([270, 650])
+        root.addWidget(splitter, 1)
 
     # ------------------------------------------------------------------ data
     def set_search(self, query: str) -> None:

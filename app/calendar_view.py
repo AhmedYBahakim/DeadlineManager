@@ -17,6 +17,7 @@ from PyQt6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSizePolicy,
+    QSplitter,
     QVBoxLayout,
     QWidget,
 )
@@ -176,7 +177,9 @@ class CalendarView(QWidget):
         root.setContentsMargins(20, 14, 20, 20)
         root.setSpacing(14)
 
-        left = QVBoxLayout()
+        left_host = QWidget()
+        left = QVBoxLayout(left_host)
+        left.setContentsMargins(0, 0, 0, 0)
         left.setSpacing(10)
 
         header = QHBoxLayout()
@@ -226,11 +229,13 @@ class CalendarView(QWidget):
         )
         self.grid_scroll.setWidget(self.grid_host)
         left.addWidget(self.grid_scroll, 1)
-        root.addLayout(left, 1)
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        splitter.setChildrenCollapsible(False)
+        splitter.addWidget(left_host)
 
         self.side_panel = QFrame()
         self.side_panel.setObjectName("SidePanel")
-        self.side_panel.setFixedWidth(322)
+        self.side_panel.setMinimumWidth(220)
         side = QVBoxLayout(self.side_panel)
         side.setContentsMargins(16, 14, 16, 14)
         side.setSpacing(8)
@@ -272,7 +277,11 @@ class CalendarView(QWidget):
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setWidget(self.entries_host)
         side.addWidget(scroll, 1)
-        root.addWidget(self.side_panel)
+        splitter.addWidget(self.side_panel)
+        splitter.setStretchFactor(0, 1)
+        splitter.setStretchFactor(1, 0)
+        splitter.setSizes([640, 320])
+        root.addWidget(splitter, 1)
 
     # ------------------------------------------------------------------ data
     def reload(self, items: Optional[list[Deadline]] = None) -> None:

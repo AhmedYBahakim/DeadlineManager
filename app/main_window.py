@@ -73,7 +73,7 @@ class MainWindow(QMainWindow):
         self._last_tick_date = date.today()
 
         self.setWindowTitle(APP_NAME)
-        self.setMinimumSize(960, 640)
+        self.setMinimumSize(640, 480)
         self.resize(1220, 800)
 
         apply_theme(QApplication.instance(), self.theme)
