@@ -2,6 +2,15 @@
 setlocal
 cd /d "%~dp0"
 
+:check_running
+tasklist /FI "IMAGENAME eq DeadlineManager.exe" 2>nul | find /I "DeadlineManager.exe" >nul
+if not errorlevel 1 (
+    echo Deadline Manager is still running.
+    echo Quit it from the system tray, then press any key to continue...
+    pause >nul
+    goto :check_running
+)
+
 echo Building DeadlineManager.exe ...
 python -m pip show pyinstaller >nul 2>nul
 if errorlevel 1 (
@@ -18,7 +27,8 @@ echo Done. The application is at: dist\DeadlineManager\DeadlineManager.exe
 echo Keep the whole dist\DeadlineManager folder together.
 echo It has its own startup toggle in Settings.
 echo.
-pause
+echo Launching the new build ...
+start "" "%~dp0dist\DeadlineManager\DeadlineManager.exe"
 exit /b 0
 
 :failed

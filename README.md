@@ -56,11 +56,20 @@ python main.py
 
 ## Build a standalone executable
 
+The `.exe` is a compiled snapshot, not a live copy of the source. After
+changing any Python or asset file, it must be rebuilt before the changes
+appear in `dist`.
+
 Double-click **build_exe.bat**. It installs PyInstaller if needed and produces:
 
 ```
 dist\DeadlineManager\DeadlineManager.exe
 ```
+
+It refuses to build while Deadline Manager is running, because Windows locks
+the running `.exe`. Quit the app from the system tray first. When the build
+finishes, the script launches the fresh build automatically so you are not
+left looking at an older running copy.
 
 The build uses PyInstaller's one-folder mode, so the app starts quickly
 without unpacking the whole runtime every time. Keep the
