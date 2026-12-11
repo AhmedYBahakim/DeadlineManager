@@ -165,6 +165,7 @@ class CalendarView(QWidget):
         self._month = today.month
         self._selected = today
         self._by_day: dict[date, list[Deadline]] = defaultdict(list)
+        self._cells: dict[date, DayCell] = {}
         self._search_query: str = ""
         self._category_filter: str = "All categories"
         self._build()
@@ -312,6 +313,7 @@ class CalendarView(QWidget):
 
     # --------------------------------------------------------------- calendar
     def _rebuild_grid(self, today: date) -> None:
+        self._cells.clear()
         while self.grid.count():
             item = self.grid.takeAt(0)
             widget = item.widget()
@@ -336,6 +338,7 @@ class CalendarView(QWidget):
         for row, week in enumerate(weeks, start=1):
             for column, day in enumerate(week):
                 cell = self._build_day_cell(day, today)
+                self._cells[day] = cell
                 self.grid.addWidget(cell, row, column)
 
     def _build_day_cell(self, day: date, today: date) -> DayCell:
@@ -446,8 +449,20 @@ class CalendarView(QWidget):
         if day.month != self._month or day.year != self._year:
             self._year = day.year
             self._month = day.month
+            self._selected = day
+            self.reload()
+            return
+        if day == self._selected:
+            return
+        prev = self._selected
         self._selected = day
-        self.reload()
+        for target_day, is_selected in ((prev, False), (day, True)):
+            cell = self._cells.get(target_day)
+            if cell is not None:
+                cell.setProperty("selected", is_selected)
+                cell.style().unpolish(cell)
+                cell.style().polish(cell)
+        self._rebuild_side_panel()
 
     def _on_day_double_clicked(self, day: date) -> None:
         if day.month != self._month or day.year != self._year:

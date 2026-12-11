@@ -158,7 +158,11 @@ class MainWindow(QMainWindow):
         self.search_edit.setPlaceholderText("Search deadlines")
         self.search_edit.setClearButtonEnabled(True)
         self.search_edit.setFixedWidth(238)
-        self.search_edit.textChanged.connect(self._on_filters_changed)
+        self._filter_timer = QTimer(self)
+        self._filter_timer.setSingleShot(True)
+        self._filter_timer.setInterval(150)
+        self._filter_timer.timeout.connect(self._on_filters_changed)
+        self.search_edit.textChanged.connect(self._filter_timer.start)
         layout.addWidget(self.search_edit)
 
         self.filter_combo = QComboBox()
