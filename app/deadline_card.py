@@ -306,6 +306,7 @@ STATUS_LABELS = {
 class DeadlineCard(QFrame):
     edit_requested = pyqtSignal(object)
     delete_requested = pyqtSignal(object)
+    postpone_requested = pyqtSignal(object, int)
     toggle_requested = pyqtSignal(object)
 
     def __init__(
@@ -410,6 +411,27 @@ class DeadlineCard(QFrame):
         )
         self.done.clicked.connect(lambda: self.toggle_requested.emit(self.deadline))
         footer.addWidget(self.done)
+
+        if not deadline.completed:
+            if deadline.recurrence != "None":
+                recur = QLabel(f"\u21bb {deadline.recurrence}")
+                recur.setObjectName("CardMeta")
+                recur.setToolTip(f"Repeats {deadline.recurrence.lower()}")
+                footer.addWidget(recur)
+            for label, days, tip in (
+                ("+1d", 1, "Postpone by 1 day"),
+                ("+1w", 7, "Postpone by 1 week"),
+            ):
+                btn = QPushButton(label)
+                btn.setObjectName("CardAction")
+                btn.setCursor(Qt.CursorShape.PointingHandCursor)
+                btn.setToolTip(tip)
+                btn.clicked.connect(
+                    lambda checked=False, d=days: self.postpone_requested.emit(
+                        self.deadline, d
+                    )
+                )
+                footer.addWidget(btn)
 
         edit = QPushButton("Edit")
         edit.setObjectName("CardAction")

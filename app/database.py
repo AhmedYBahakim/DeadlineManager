@@ -21,7 +21,8 @@ CREATE TABLE IF NOT EXISTS deadlines (
     priority TEXT NOT NULL DEFAULT 'Normal',
     completed INTEGER NOT NULL DEFAULT 0,
     completed_at TEXT,
-    all_day INTEGER NOT NULL DEFAULT 0
+    all_day INTEGER NOT NULL DEFAULT 0,
+    recurrence TEXT NOT NULL DEFAULT 'None'
 );
 CREATE TABLE IF NOT EXISTS notes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -41,6 +42,7 @@ _MIGRATIONS = {
     "completed": "ALTER TABLE deadlines ADD COLUMN completed INTEGER NOT NULL DEFAULT 0",
     "completed_at": "ALTER TABLE deadlines ADD COLUMN completed_at TEXT",
     "all_day": "ALTER TABLE deadlines ADD COLUMN all_day INTEGER NOT NULL DEFAULT 0",
+    "recurrence": "ALTER TABLE deadlines ADD COLUMN recurrence TEXT NOT NULL DEFAULT 'None'",
 }
 
 _NOTE_MIGRATIONS = {
@@ -80,6 +82,7 @@ def _row_to_deadline(row: sqlite3.Row) -> Deadline:
         completed=bool(row["completed"]),
         completed_at=_parse(row["completed_at"]),
         all_day=bool(row["all_day"]),
+        recurrence=row["recurrence"] if "recurrence" in row.keys() and row["recurrence"] else "None",
     )
 
 
@@ -151,8 +154,8 @@ class Database:
                 """
                 INSERT INTO deadlines
                     (title, description, category, due_at, created_at,
-                     priority, completed, completed_at, all_day)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     priority, completed, completed_at, all_day, recurrence)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     deadline.title,
@@ -166,6 +169,7 @@ class Database:
                     if deadline.completed_at
                     else None,
                     int(deadline.all_day),
+                    deadline.recurrence,
                 ),
             )
         deadline.id = int(cursor.lastrowid or 0)
@@ -180,7 +184,7 @@ class Database:
                 UPDATE deadlines SET
                     title = ?, description = ?, category = ?, due_at = ?,
                     created_at = ?, priority = ?, completed = ?,
-                    completed_at = ?, all_day = ?
+                    completed_at = ?, all_day = ?, recurrence = ?
                 WHERE id = ?
                 """,
                 (
@@ -195,6 +199,7 @@ class Database:
                     if deadline.completed_at
                     else None,
                     int(deadline.all_day),
+                    deadline.recurrence,
                     deadline.id,
                 ),
             )

@@ -24,7 +24,7 @@ from PyQt6.QtWidgets import (
 )
 
 from . import asset_path
-from .models import CATEGORIES, PRIORITIES, Deadline
+from .models import CATEGORIES, PRIORITIES, RECURRENCES, Deadline
 from .theme import Theme
 
 
@@ -207,6 +207,15 @@ class DeadlineEditorDialog(QDialog):
             self.priority_combo.addItem(name)
         priority_col.addWidget(self.priority_combo)
         selection_row.addLayout(priority_col, 1)
+
+        recur_col = QVBoxLayout()
+        recur_col.setSpacing(5)
+        recur_col.addWidget(field_label("REPEAT"))
+        self.recurrence_combo = QComboBox()
+        for name in RECURRENCES:
+            self.recurrence_combo.addItem(name)
+        recur_col.addWidget(self.recurrence_combo)
+        selection_row.addLayout(recur_col, 1)
         root.addLayout(selection_row)
 
         due_row = QHBoxLayout()
@@ -320,6 +329,8 @@ class DeadlineEditorDialog(QDialog):
             self.category_combo.setCurrentIndex(max(0, index))
             index = self.priority_combo.findText(deadline.priority)
             self.priority_combo.setCurrentIndex(max(0, index))
+            index = self.recurrence_combo.findText(deadline.recurrence)
+            self.recurrence_combo.setCurrentIndex(max(0, index))
             self.date_edit.setDate(
                 QDate(deadline.due_at.year, deadline.due_at.month, deadline.due_at.day)
             )
@@ -427,6 +438,7 @@ class DeadlineEditorDialog(QDialog):
             completed=completed,
             completed_at=completed_at,
             all_day=self.all_day.isChecked(),
+            recurrence=self.recurrence_combo.currentText(),
         )
         self.accept()
 

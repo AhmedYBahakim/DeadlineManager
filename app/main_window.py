@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import textwrap
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Callable, Optional
 
 from PyQt6.QtCore import QEvent, QSettings, QSize, Qt, QTimer
@@ -37,6 +37,7 @@ from .models import (
     Deadline,
     deadline_matches,
     group_for,
+    next_occurrence,
     progress_scale,
     sort_key,
 )
@@ -536,6 +537,7 @@ class MainWindow(QMainWindow):
         card = DeadlineCard(deadline, self.theme, now, scale, color)
         card.edit_requested.connect(self._edit_deadline)
         card.delete_requested.connect(self._delete_deadline)
+        card.postpone_requested.connect(self._postpone_deadline)
         card.toggle_requested.connect(self._toggle_deadline)
         if not deadline.completed:
             self._active_cards.append(card)
@@ -683,7 +685,31 @@ class MainWindow(QMainWindow):
     def _toggle_deadline(self, deadline: Deadline) -> None:
         if deadline.id is None:
             return
-        self.db.set_completed(deadline.id, not deadline.completed)
+        completing = not deadline.completed
+        self.db.set_completed(deadline.id, completing)
+        if completing and deadline.recurrence != "None":
+            next_due = next_occurrence(deadline.due_at, deadline.recurrence)
+            if next_due is not None:
+                self.db.add(
+                    Deadline(
+                        id=None,
+                        title=deadline.title,
+                        description=deadline.description,
+                        category=deadline.category,
+                        due_at=next_due,
+                        created_at=datetime.now(),
+                        priority=deadline.priority,
+                        all_day=deadline.all_day,
+                        recurrence=deadline.recurrence,
+                    )
+                )
+        self.refresh_all()
+
+    def _postpone_deadline(self, deadline: Deadline, days: int) -> None:
+        if deadline.id is None:
+            return
+        deadline.due_at = deadline.due_at + timedelta(days=days)
+        self.db.update(deadline)
         self.refresh_all()
 
     def _open_settings(self) -> None:

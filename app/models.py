@@ -16,6 +16,7 @@ CATEGORIES: dict[str, str] = {
 
 PRIORITIES: tuple[str, ...] = ("Low", "Normal", "High")
 PRIORITY_ORDER: dict[str, int] = {"High": 0, "Normal": 1, "Low": 2}
+RECURRENCES: tuple[str, ...] = ("None", "Daily", "Weekly", "Biweekly", "Monthly")
 
 GROUP_ORDER: tuple[str, ...] = ("Overdue", "Today", "Tomorrow", "This week", "Later")
 
@@ -33,6 +34,7 @@ class Deadline:
     all_day: bool = False
     completed: bool = False
     completed_at: Optional[datetime] = None
+    recurrence: str = "None"
     id: Optional[int] = None
 
     def touched_description(self, limit: int = 280) -> str:
@@ -207,3 +209,20 @@ def sort_key(deadline: Deadline) -> tuple[datetime, int, int]:
         PRIORITY_ORDER.get(deadline.priority, 1),
         deadline.id or 0,
     )
+
+
+def next_occurrence(due_at: datetime, recurrence: str) -> Optional[datetime]:
+    if recurrence == "Daily":
+        return due_at + timedelta(days=1)
+    if recurrence == "Weekly":
+        return due_at + timedelta(weeks=1)
+    if recurrence == "Biweekly":
+        return due_at + timedelta(weeks=2)
+    if recurrence == "Monthly":
+        import calendar
+
+        year = due_at.year + (1 if due_at.month == 12 else 0)
+        month = 1 if due_at.month == 12 else due_at.month + 1
+        last_day = calendar.monthrange(year, month)[1]
+        return due_at.replace(year=year, month=month, day=min(due_at.day, last_day))
+    return None
