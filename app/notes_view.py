@@ -40,6 +40,7 @@ class NotesView(QWidget):
         self.current_note: Optional[Note] = None
         self._loading = False
         self._dirty = False
+        self._search_query: str = ""
 
         self._save_timer = QTimer(self)
         self._save_timer.setSingleShot(True)
@@ -146,9 +147,22 @@ class NotesView(QWidget):
         root.addWidget(editor, 1)
 
     # ------------------------------------------------------------------ data
+    def set_search(self, query: str) -> None:
+        cleaned = query.strip().lower()
+        if cleaned == self._search_query:
+            return
+        self._search_query = cleaned
+        self.reload()
+
     def reload(self, select_id: Optional[int] = None) -> None:
         self._flush_save()
         notes = self.db.all_notes()
+        if self._search_query:
+            q = self._search_query
+            notes = [
+                n for n in notes
+                if q in n.title.lower() or q in n.content.lower()
+            ]
         current_id = (
             select_id
             if select_id is not None
@@ -286,6 +300,7 @@ class NotesView(QWidget):
         )
         self._loading = False
         self._dirty = False
+        self._search_query: str = ""
         self._save_timer.stop()
         self._update_actions()
         self.status_label.setText("Saved")
@@ -302,6 +317,7 @@ class NotesView(QWidget):
         self.pin_button.setToolTip("Pin this note to the top")
         self._loading = False
         self._dirty = False
+        self._search_query: str = ""
         self._save_timer.stop()
         self.title_edit.setEnabled(False)
         self.body_edit.setEnabled(False)

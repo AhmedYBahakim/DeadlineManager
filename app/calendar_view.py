@@ -22,7 +22,7 @@ from PyQt6.QtWidgets import (
 )
 
 from .database import Database
-from .models import CATEGORIES, Deadline, format_clock, format_due
+from .models import CATEGORIES, Deadline, deadline_matches, format_clock, format_due
 from .theme import Theme, calendar_chip_style
 
 
@@ -165,6 +165,8 @@ class CalendarView(QWidget):
         self._month = today.month
         self._selected = today
         self._by_day: dict[date, list[Deadline]] = defaultdict(list)
+        self._search_query: str = ""
+        self._category_filter: str = "All categories"
         self._build()
 
     # ------------------------------------------------------------------ build
@@ -282,6 +284,10 @@ class CalendarView(QWidget):
 
         self._by_day = defaultdict(list)
         for deadline in items if items is not None else self.db.all_deadlines():
+            if not deadline_matches(
+                deadline, self._search_query, self._category_filter
+            ):
+                continue
             self._by_day[deadline.due_at.date()].append(deadline)
 
         self.month_label.setText(
@@ -289,6 +295,13 @@ class CalendarView(QWidget):
         )
         self._rebuild_grid(today)
         self._rebuild_side_panel()
+
+    def set_filters(self, query: str, category: str) -> None:
+        if query == self._search_query and category == self._category_filter:
+            return
+        self._search_query = query
+        self._category_filter = category
+        self.reload()
 
     def set_theme(self, theme: Theme) -> None:
         self.theme = theme

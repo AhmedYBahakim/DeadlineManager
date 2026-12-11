@@ -352,6 +352,9 @@ class MainWindow(QMainWindow):
         self.calendar.edit_requested.connect(self._edit_deadline)
         self.calendar.delete_requested.connect(self._delete_deadline)
         self.calendar.toggle_requested.connect(self._toggle_deadline)
+        self.calendar.set_filters(
+            self.search_edit.text(), self.filter_combo.currentText()
+        )
         self.stack.insertWidget(1, self.calendar)
         self.stack.removeWidget(self.calendar_placeholder)
         self.calendar_placeholder.deleteLater()
@@ -389,6 +392,12 @@ class MainWindow(QMainWindow):
 
     def _on_filters_changed(self) -> None:
         self._rebuild_timeline()
+        if self.calendar is not None:
+            self.calendar.set_filters(
+                self.search_edit.text(), self.filter_combo.currentText()
+            )
+        if self.notes is not None:
+            self.notes.set_search(self.search_edit.text())
 
     def _is_filtering(self) -> bool:
         return bool(self.search_edit.text().strip()) or (
