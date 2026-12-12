@@ -10,7 +10,7 @@ from app import main_window as main_window_module
 from app.calendar_view import CalendarView
 from app.database import Database
 from app.editor_dialog import DeadlineEditorDialog
-from app.models import Deadline
+from app.models import Deadline, Note
 from app.notes_view import NotesView
 from app.theme import DARK
 
@@ -97,6 +97,44 @@ def test_editor_dialog_subtask_removal_and_time_presets(qapp) -> None:
     dialog._apply_time_preset(0, 0)
     assert dialog.time_edit.time().hour() == 0
     assert dialog.time_edit.time().minute() == 0
+
+
+def test_linked_note_button_opens_the_note(
+    qapp, tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setattr(main_window_module, "QSettings", _MemorySettings)
+    db = Database(tmp_path / "linked-note.db")
+    now = datetime(2026, 6, 1, 12, 0)
+    note = db.add_note(
+        Note(title="Research notes", body="Sources", created_at=now, updated_at=now)
+    )
+    db.add(
+        Deadline(
+            id=None,
+            title="Write essay",
+            due_at=now + timedelta(days=1),
+            created_at=now,
+            linked_note_id=note.id,
+        )
+    )
+
+    window = main_window_module.MainWindow(db)
+    try:
+        window._initial_refresh()
+        assert len(window._active_cards) == 1
+        card = window._active_cards[0]
+        assert card.note_button is not None
+
+        card.note_button.click()
+
+        assert window.stack.currentIndex() == 2
+        assert window.notes is not None
+        assert window.notes.current_note is not None
+        assert window.notes.current_note.id == note.id
+    finally:
+        window._force_quit = True
+        window.close()
+        db.close()
 
 
 def test_calendar_and_notes_filtering(qapp, tmp_path: Path) -> None:

@@ -220,6 +220,18 @@ class NotesView(QWidget):
         else:
             self._clear_editor()
 
+    def show_note(self, note_id: int) -> bool:
+        """Select and display a specific note, ignoring the list filter."""
+        self._search_query = ""
+        if not any(note.id == note_id for note in self.db.all_notes()):
+            return False
+        self.reload(select_id=note_id)
+        item = self.note_list.currentItem()
+        if item is not None:
+            self.note_list.scrollToItem(item)
+        self.body_edit.setFocus()
+        return True
+
     def flush(self) -> None:
         """Save pending edits immediately."""
         self._flush_save()

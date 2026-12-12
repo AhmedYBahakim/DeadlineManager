@@ -613,6 +613,7 @@ class MainWindow(QMainWindow):
         card.delete_requested.connect(self._delete_deadline)
         card.postpone_requested.connect(self._postpone_deadline)
         card.toggle_requested.connect(self._toggle_deadline)
+        card.note_requested.connect(self._open_linked_note)
         if not deadline.completed:
             self._active_cards.append(card)
         return card
@@ -769,6 +770,18 @@ class MainWindow(QMainWindow):
             if result is not None:
                 self.db.update(result)
                 self.refresh_all()
+
+    def _open_linked_note(self, deadline: Deadline) -> None:
+        note_id = deadline.linked_note_id
+        if note_id is None:
+            return
+        if self.search_edit.text():
+            self.search_edit.blockSignals(True)
+            self.search_edit.clear()
+            self.search_edit.blockSignals(False)
+            self._on_filters_changed()
+        self._set_view(2)
+        self._ensure_notes().show_note(note_id)
 
     def _delete_deadline(self, deadline: Deadline) -> None:
         box = QMessageBox(self)

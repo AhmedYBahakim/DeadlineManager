@@ -308,6 +308,7 @@ class DeadlineCard(QFrame):
     delete_requested = pyqtSignal(object)
     postpone_requested = pyqtSignal(object, int)
     toggle_requested = pyqtSignal(object)
+    note_requested = pyqtSignal(object)
 
     def __init__(
         self,
@@ -419,11 +420,6 @@ class DeadlineCard(QFrame):
                 sub_lbl.setObjectName("CardMeta")
                 sub_lbl.setToolTip(f"{done_cnt} of {total_cnt} subtasks done")
                 footer.addWidget(sub_lbl)
-            if deadline.linked_note_id is not None:
-                note_lbl = QLabel("\U0001f4dd")
-                note_lbl.setObjectName("CardMeta")
-                note_lbl.setToolTip("Has a linked note")
-                footer.addWidget(note_lbl)
             if deadline.recurrence != "None":
                 recur = QLabel(f"\u21bb {deadline.recurrence}")
                 recur.setObjectName("CardMeta")
@@ -443,6 +439,19 @@ class DeadlineCard(QFrame):
                     )
                 )
                 footer.addWidget(btn)
+
+        self.note_button: Optional[QPushButton] = None
+        if deadline.linked_note_id is not None:
+            self.note_button = QPushButton("\U0001f4dd")
+            self.note_button.setObjectName("CardAction")
+            self.note_button.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.note_button.setToolTip("Open the linked note")
+            self.note_button.setFixedHeight(22)
+            self.note_button.setStyleSheet("font-size: 14px; padding: 0px 6px;")
+            self.note_button.clicked.connect(
+                lambda: self.note_requested.emit(self.deadline)
+            )
+            footer.addWidget(self.note_button)
 
         edit = QPushButton("Edit")
         edit.setObjectName("CardAction")
