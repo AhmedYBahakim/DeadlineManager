@@ -308,6 +308,7 @@ class DeadlineCard(QFrame):
     delete_requested = pyqtSignal(object)
     toggle_requested = pyqtSignal(object)
     note_requested = pyqtSignal(object)
+    subtasks_requested = pyqtSignal(object)
 
     def __init__(
         self,
@@ -412,13 +413,28 @@ class DeadlineCard(QFrame):
         self.done.clicked.connect(lambda: self.toggle_requested.emit(self.deadline))
         footer.addWidget(self.done)
 
+        self.subtasks_button: Optional[QPushButton] = None
         if not deadline.completed:
             if deadline.subtasks:
                 done_cnt, total_cnt = deadline.subtasks_progress()
-                sub_lbl = QLabel(f"\u2611 {done_cnt}/{total_cnt}")
-                sub_lbl.setObjectName("CardMeta")
-                sub_lbl.setToolTip(f"{done_cnt} of {total_cnt} subtasks done")
-                footer.addWidget(sub_lbl)
+                self.subtasks_button = QPushButton(
+                    f"\u2611 {done_cnt}/{total_cnt}"
+                )
+                self.subtasks_button.setObjectName("CardAction")
+                self.subtasks_button.setCursor(
+                    Qt.CursorShape.PointingHandCursor
+                )
+                self.subtasks_button.setToolTip(
+                    f"Open checklist \u2014 {done_cnt} of {total_cnt} done"
+                )
+                self.subtasks_button.setFixedHeight(22)
+                self.subtasks_button.setStyleSheet(
+                    "font-size: 13px; padding: 0px 6px;"
+                )
+                self.subtasks_button.clicked.connect(
+                    lambda: self.subtasks_requested.emit(self.deadline)
+                )
+                footer.addWidget(self.subtasks_button)
             if deadline.recurrence != "None":
                 recur = QLabel(f"\u21bb {deadline.recurrence}")
                 recur.setObjectName("CardMeta")

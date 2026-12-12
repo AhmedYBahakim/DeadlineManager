@@ -31,6 +31,8 @@ database.
   up/down reordering. Pinned notes stay at the top and can be reordered among
   themselves.
 - Click the note icon on a deadline card to jump straight to its linked note.
+- Click the subtask counter on a deadline card to tick items off in a checklist
+  without opening the full editor.
 - Light and dark themes, remembered between launches.
 - Only one copy runs at a time. Launching the app again brings the existing
   window to the front instead of leaving another background process behind.

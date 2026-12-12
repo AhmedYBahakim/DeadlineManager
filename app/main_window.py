@@ -613,6 +613,7 @@ class MainWindow(QMainWindow):
         card.delete_requested.connect(self._delete_deadline)
         card.toggle_requested.connect(self._toggle_deadline)
         card.note_requested.connect(self._open_linked_note)
+        card.subtasks_requested.connect(self._open_subtasks)
         if not deadline.completed:
             self._active_cards.append(card)
         return card
@@ -781,6 +782,21 @@ class MainWindow(QMainWindow):
             self._on_filters_changed()
         self._set_view(2)
         self._ensure_notes().show_note(note_id)
+
+    def _open_subtasks(self, deadline: Deadline) -> None:
+        if not deadline.subtasks:
+            return
+        from .subtask_dialog import SubtaskDialog
+
+        dialog = SubtaskDialog(deadline, self.theme, parent=self)
+        dialog.exec()
+        updated = dialog.subtasks()
+        if updated == deadline.subtasks:
+            return
+        deadline.subtasks = updated
+        if deadline.id is not None:
+            self.db.update(deadline)
+        self.refresh_all()
 
     def _delete_deadline(self, deadline: Deadline) -> None:
         box = QMessageBox(self)

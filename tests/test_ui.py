@@ -3,15 +3,18 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication, QPushButton
 
 from app import APP_NAME
 from app import main_window as main_window_module
+from app import subtask_dialog as subtask_dialog_module
 from app.calendar_view import CalendarView
 from app.database import Database
 from app.editor_dialog import DeadlineEditorDialog
 from app.models import Deadline, Note
 from app.notes_view import NotesView
+from app.subtask_dialog import SubtaskDialog
 from app.theme import DARK
 
 
@@ -131,6 +134,74 @@ def test_linked_note_button_opens_the_note(
         assert window.notes is not None
         assert window.notes.current_note is not None
         assert window.notes.current_note.id == note.id
+    finally:
+        window._force_quit = True
+        window.close()
+        db.close()
+
+
+def test_subtask_dialog_reports_checked_items(qapp) -> None:
+    now = datetime(2026, 6, 1, 12, 0)
+    deadline = Deadline(
+        title="Essay",
+        due_at=now + timedelta(days=1),
+        created_at=now,
+        subtasks=[
+            {"title": "Draft", "done": False},
+            {"title": "Revise", "done": True},
+        ],
+    )
+    dialog = SubtaskDialog(deadline, DARK)
+    assert dialog.progress_label.text() == "1 of 2 complete"
+
+    dialog.list.item(0).setCheckState(Qt.CheckState.Checked)
+
+    assert dialog.subtasks() == [
+        {"title": "Draft", "done": True},
+        {"title": "Revise", "done": True},
+    ]
+    assert dialog.progress_label.text() == "2 of 2 complete"
+
+
+def test_subtask_button_saves_completion(
+    qapp, tmp_path: Path, monkeypatch
+) -> None:
+    class FakeSubtaskDialog:
+        def __init__(self, deadline, theme, parent=None) -> None:
+            self.deadline = deadline
+
+        def exec(self) -> int:
+            return 1
+
+        def subtasks(self):
+            return [{"title": "Draft", "done": True}]
+
+    monkeypatch.setattr(
+        subtask_dialog_module, "SubtaskDialog", FakeSubtaskDialog
+    )
+    monkeypatch.setattr(main_window_module, "QSettings", _MemorySettings)
+    db = Database(tmp_path / "subtasks.db")
+    now = datetime(2026, 6, 1, 12, 0)
+    db.add(
+        Deadline(
+            id=None,
+            title="Write essay",
+            due_at=now + timedelta(days=1),
+            created_at=now,
+            subtasks=[{"title": "Draft", "done": False}],
+        )
+    )
+
+    window = main_window_module.MainWindow(db)
+    try:
+        window._initial_refresh()
+        card = window._active_cards[0]
+        assert card.subtasks_button is not None
+
+        card.subtasks_button.click()
+
+        stored = db.all_deadlines()[0]
+        assert stored.subtasks == [{"title": "Draft", "done": True}]
     finally:
         window._force_quit = True
         window.close()
