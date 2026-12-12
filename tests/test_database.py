@@ -1,6 +1,8 @@
+import sqlite3
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from app.backup import create_rolling_backup
 from app.database import Database, default_db_path
 from app.models import Deadline, Note
 
@@ -41,6 +43,31 @@ def test_database_pragmas_and_crud(tmp_path: Path) -> None:
 
     db.delete(created.id)
     assert db.all_deadlines() == []
+
+
+def test_rolling_backup_captures_current_rows(tmp_path: Path) -> None:
+    db = Database(tmp_path / "backup.db")
+    now = datetime(2026, 6, 1, 12, 0)
+    db.add(
+        Deadline(
+            id=None,
+            title="Back me up",
+            due_at=now + timedelta(days=1),
+            created_at=now,
+        )
+    )
+
+    destination = create_rolling_backup(db.path)
+    assert destination is not None
+    assert destination.exists()
+
+    snapshot = sqlite3.connect(destination)
+    try:
+        rows = snapshot.execute("SELECT title FROM deadlines").fetchall()
+    finally:
+        snapshot.close()
+        db.close()
+    assert rows == [("Back me up",)]
 
 
 def test_note_crud_and_ordering(tmp_path: Path) -> None:

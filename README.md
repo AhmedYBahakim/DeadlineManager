@@ -31,6 +31,8 @@ database.
   up/down reordering. Pinned notes stay at the top and can be reordered among
   themselves.
 - Light and dark themes, remembered between launches.
+- Only one copy runs at a time. Launching the app again brings the existing
+  window to the front instead of leaving another background process behind.
 - **Start with Windows** toggle in the top bar (also in Settings), stored as a
   per-user Windows startup entry (no administrator rights required).
 - Remembers window size and the dashboard shown at launch.
@@ -96,6 +98,9 @@ startup entry is repaired automatically the next time the app starts.
 
 ## Notes
 
+- Closing the window hides the app in the notification area so reminders keep
+  working. It does not open a second copy: launching Deadline Manager again
+  restores the running window, and **Quit** in the tray menu exits completely.
 - Each deadline card is compact, with a thick remaining-time bar as its main
   element. Bar colours run along a cold-to-hot spectrum: distant deadlines sit
   in muted blue and teal, move through green as they approach, then warm into

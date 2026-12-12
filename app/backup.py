@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import csv
 import json
-import shutil
+import sqlite3
+import threading
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
@@ -13,14 +14,27 @@ from .models import Deadline
 
 
 def create_rolling_backup(db_path: Path, keep: int = 5) -> Optional[Path]:
-    """Copy the SQLite database to a rolling backups folder."""
+    """Copy a consistent snapshot of the database to the backups folder."""
     if not db_path.exists():
         return None
     backup_dir = db_path.parent / "backups"
     backup_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     dest = backup_dir / f"deadlines_{stamp}.db"
-    shutil.copy2(db_path, dest)
+    try:
+        source = sqlite3.connect(str(db_path), timeout=5)
+        target = sqlite3.connect(str(dest))
+        try:
+            source.backup(target)
+        finally:
+            target.close()
+            source.close()
+    except sqlite3.Error:
+        try:
+            dest.unlink(missing_ok=True)
+        except OSError:
+            pass
+        return None
     existing = sorted(backup_dir.glob("deadlines_*.db"))
     for old in existing[:-keep]:
         try:
@@ -28,6 +42,17 @@ def create_rolling_backup(db_path: Path, keep: int = 5) -> Optional[Path]:
         except OSError:
             pass
     return dest
+
+
+def create_rolling_backup_async(db_path: Path, keep: int = 5) -> None:
+    """Create a backup on a daemon thread so startup stays responsive."""
+    thread = threading.Thread(
+        target=create_rolling_backup,
+        args=(db_path, keep),
+        name="deadline-manager-backup",
+        daemon=True,
+    )
+    thread.start()
 
 
 def export_json(deadlines: list[Deadline], path: Path) -> None:

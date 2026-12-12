@@ -101,7 +101,9 @@ def test_editor_dialog_subtask_removal_and_time_presets(qapp) -> None:
 
 def test_calendar_and_notes_filtering(qapp, tmp_path: Path) -> None:
     db = Database(tmp_path / "ui.db")
-    now = datetime.now()
+    # Run from midday so the entries below stay on the same calendar day even
+    # when the test suite is executed near midnight.
+    now = datetime.now().replace(hour=12, minute=0, second=0, microsecond=0)
     db.add(
         Deadline(
             id=None,

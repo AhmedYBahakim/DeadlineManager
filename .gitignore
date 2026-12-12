@@ -8,6 +8,7 @@ venv/
 build/
 dist/
 *.spec
+!DeadlineManager.spec
 
 # Local user data (personal deadlines, logs)
 *.db

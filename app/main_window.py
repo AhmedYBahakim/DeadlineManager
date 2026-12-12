@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import textwrap
 from datetime import date, datetime, timedelta
-from typing import Callable, Optional
+from typing import TYPE_CHECKING, Callable, Optional
 
 from PyQt6.QtCore import QEvent, QSettings, QSize, Qt, QTimer
 from PyQt6.QtGui import QAction, QColor, QIcon, QKeySequence, QShortcut
@@ -29,11 +29,8 @@ from PyQt6.QtWidgets import (
 )
 
 from . import APP_NAME, asset_path, autostart
-from .backup import create_rolling_backup
-from .calendar_view import CalendarView
 from .database import Database
 from .deadline_card import DeadlineCard, deadline_palette
-from .editor_dialog import DeadlineEditorDialog
 from .models import (
     CATEGORIES,
     GROUP_ORDER,
@@ -46,9 +43,11 @@ from .models import (
     set_urgency_thresholds,
     sort_key,
 )
-from .notes_view import NotesView
-from .settings_dialog import SettingsDialog
 from .theme import apply_theme, get_theme
+
+if TYPE_CHECKING:
+    from .calendar_view import CalendarView
+    from .notes_view import NotesView
 
 
 def clear_layout(layout) -> None:
@@ -68,7 +67,6 @@ class MainWindow(QMainWindow):
     def __init__(self, db: Database) -> None:
         super().__init__()
         self.db = db
-        create_rolling_backup(self.db.path)
         self.settings = QSettings()
         self._load_workflow_settings()
         self.theme = get_theme(str(self.settings.value("appearance/theme", "Light")))
@@ -339,6 +337,19 @@ class MainWindow(QMainWindow):
             and self.tray.isVisible()
         ):
             self.hide()
+            if (
+                not self.settings.value("ui/tray_hint_shown", False, type=bool)
+                and QSystemTrayIcon.supportsMessages()
+            ):
+                self.tray.showMessage(
+                    "Deadline Manager is still running",
+                    "It stays in the notification area so reminders keep "
+                    "working. Right-click the tray icon and choose Quit to "
+                    "exit completely.",
+                    QSystemTrayIcon.MessageIcon.Information,
+                    5000,
+                )
+                self.settings.setValue("ui/tray_hint_shown", True)
             event.ignore()
             return
         super().closeEvent(event)
@@ -412,6 +423,8 @@ class MainWindow(QMainWindow):
         """Create the calendar page on first use so startup stays light."""
         if self.calendar is not None:
             return self.calendar
+        from .calendar_view import CalendarView
+
         self.calendar = CalendarView(self.db, self.theme)
         self.calendar.add_requested.connect(self._new_deadline)
         self.calendar.edit_requested.connect(self._edit_deadline)
@@ -431,6 +444,8 @@ class MainWindow(QMainWindow):
         """Create the notes page on first use so startup stays light."""
         if self.notes is not None:
             return self.notes
+        from .notes_view import NotesView
+
         self.notes = NotesView(self.db, self.theme)
         self.stack.insertWidget(2, self.notes)
         self.stack.removeWidget(self.notes_placeholder)
@@ -724,6 +739,8 @@ class MainWindow(QMainWindow):
 
     # --------------------------------------------------------------- actions
     def _new_deadline(self, default_date=None) -> None:
+        from .editor_dialog import DeadlineEditorDialog
+
         if isinstance(default_date, bool):
             default_date = None
         if default_date is None and self.stack.currentIndex() == 1:
@@ -742,6 +759,8 @@ class MainWindow(QMainWindow):
                 self.refresh_all()
 
     def _edit_deadline(self, deadline: Deadline) -> None:
+        from .editor_dialog import DeadlineEditorDialog
+
         dialog = DeadlineEditorDialog(
             self.theme, deadline=deadline, notes=self.db.all_notes(), parent=self
         )
@@ -802,6 +821,8 @@ class MainWindow(QMainWindow):
         self.refresh_all()
 
     def _open_settings(self) -> None:
+        from .settings_dialog import SettingsDialog
+
         dialog = SettingsDialog(
             self.theme, self.default_view, self.db.path, parent=self
         )

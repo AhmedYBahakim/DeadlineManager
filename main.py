@@ -6,12 +6,12 @@ import ctypes
 import sys
 import traceback
 
+from PyQt6.QtCore import QTimer
 from PyQt6.QtGui import QFont, QIcon
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
 from app import APP_ID, APP_NAME, VERSION, asset_path, autostart
-from app.database import Database
-from app.main_window import MainWindow
+from app.single_instance import SingleInstance
 
 
 def _install_error_handler(log_path):
@@ -31,6 +31,17 @@ def _install_error_handler(log_path):
         )
 
     sys.excepthook = handle
+
+
+def _finish_startup_tasks(db_path) -> None:
+    """Run non-essential startup work after the window is on screen."""
+    from app.backup import create_rolling_backup_async
+
+    create_rolling_backup_async(db_path)
+    try:
+        autostart.sync()
+    except OSError:
+        pass
 
 
 def main() -> int:
@@ -54,16 +65,28 @@ def main() -> int:
     if icon_path.exists():
         app.setWindowIcon(QIcon(str(icon_path)))
 
+    # Stop here when another copy is already running. Its window is brought to
+    # the front by the local-socket request above, so this process can exit
+    # without loading the rest of the app.
+    instance = SingleInstance()
+    if not instance.acquire():
+        return 0
+
+    from app.database import Database
+    from app.main_window import MainWindow
+
     database = Database()
     _install_error_handler(database.path.parent / "error.log")
-    autostart.sync()
 
     window = MainWindow(database)
+    instance.show_requested.connect(window._show_from_tray)
     window.show()
+    QTimer.singleShot(0, lambda: _finish_startup_tasks(database.path))
 
     try:
         return app.exec()
     finally:
+        instance.close()
         database.close()
 
 
