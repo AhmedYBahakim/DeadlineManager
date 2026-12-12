@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import textwrap
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from typing import TYPE_CHECKING, Callable, Optional
 
 from PyQt6.QtCore import QEvent, QSettings, QSize, Qt, QTimer
@@ -611,7 +611,6 @@ class MainWindow(QMainWindow):
         card = DeadlineCard(deadline, self.theme, now, scale, color)
         card.edit_requested.connect(self._edit_deadline)
         card.delete_requested.connect(self._delete_deadline)
-        card.postpone_requested.connect(self._postpone_deadline)
         card.toggle_requested.connect(self._toggle_deadline)
         card.note_requested.connect(self._open_linked_note)
         if not deadline.completed:
@@ -824,13 +823,6 @@ class MainWindow(QMainWindow):
                         recurrence=deadline.recurrence,
                     )
                 )
-        self.refresh_all()
-
-    def _postpone_deadline(self, deadline: Deadline, days: int) -> None:
-        if deadline.id is None:
-            return
-        deadline.due_at = deadline.due_at + timedelta(days=days)
-        self.db.update(deadline)
         self.refresh_all()
 
     def _open_settings(self) -> None:
