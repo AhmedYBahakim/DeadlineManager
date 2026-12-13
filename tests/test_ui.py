@@ -33,8 +33,11 @@ class _MemorySettings:
     def __init__(self) -> None:
         self._values: dict[str, object] = {}
 
-    def value(self, key: str, default=None):
-        return self._values.get(key, default)
+    def value(self, key: str, default=None, type=None):
+        value = self._values.get(key, default)
+        if type is bool and value is not None:
+            return bool(value)
+        return value
 
     def setValue(self, key: str, value: object) -> None:
         self._values[key] = value
@@ -51,6 +54,69 @@ def test_main_window_constructs(qapp, tmp_path: Path, monkeypatch) -> None:
     assert window.startup_button is not None
     window._force_quit = True
     window.close()
+    db.close()
+
+
+class _FakeTray:
+    def __init__(self) -> None:
+        self.hidden = False
+        self.messages: list[tuple] = []
+
+    def isVisible(self) -> bool:  # noqa: N802 - Qt naming
+        return True
+
+    def hide(self) -> None:  # noqa: N802 - Qt naming
+        self.hidden = True
+
+    def showMessage(self, *args) -> None:  # noqa: N802 - Qt naming
+        self.messages.append(args)
+
+
+class _FakeApplication:
+    quit_called = False
+
+    @classmethod
+    def instance(cls):
+        return cls
+
+    @classmethod
+    def quit(cls) -> None:
+        cls.quit_called = True
+
+
+def _make_window(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(main_window_module, "QSettings", _MemorySettings)
+    db = Database(tmp_path / "window.db")
+    window = main_window_module.MainWindow(db)
+    tray = _FakeTray()
+    window.tray = tray
+    window.show()
+    return window, tray, db
+
+
+def test_closing_window_hides_to_tray(qapp, tmp_path: Path, monkeypatch) -> None:
+    window, tray, db = _make_window(tmp_path, monkeypatch)
+
+    # Closing the window keeps the app alive in the notification area.
+    assert window.close() is False
+    assert not window.isVisible()
+    assert not tray.hidden
+    assert window._force_quit is False
+    db.close()
+
+
+def test_tray_quit_exits_completely(qapp, tmp_path: Path, monkeypatch) -> None:
+    window, tray, db = _make_window(tmp_path, monkeypatch)
+    window.close()  # hide to tray first, like the user did
+    assert not window.isVisible()
+
+    _FakeApplication.quit_called = False
+    monkeypatch.setattr(main_window_module, "QApplication", _FakeApplication)
+    window._quit_app()
+
+    assert tray.hidden
+    assert _FakeApplication.quit_called
+    assert window._force_quit is True
     db.close()
 
 

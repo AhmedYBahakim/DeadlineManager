@@ -103,7 +103,8 @@ startup entry is repaired automatically the next time the app starts.
 
 - Closing the window hides the app in the notification area so reminders keep
   working. It does not open a second copy: launching Deadline Manager again
-  restores the running window, and **Quit** in the tray menu exits completely.
+  restores the running window, and **Quit** in the tray menu exits completely
+  and leaves no process behind.
 - Each deadline card is compact, with a thick remaining-time bar as its main
   element. Bar colours run along a cold-to-hot spectrum: distant deadlines sit
   in muted blue and teal, move through green as they approach, then warm into

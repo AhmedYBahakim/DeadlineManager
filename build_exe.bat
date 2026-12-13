@@ -6,7 +6,7 @@ cd /d "%~dp0"
 tasklist /FI "IMAGENAME eq DeadlineManager.exe" 2>nul | find /I "DeadlineManager.exe" >nul
 if not errorlevel 1 (
     echo Deadline Manager is still running.
-    echo Quit it from the system tray, then press any key to continue...
+    echo Right-click its tray icon and choose Quit, then press any key to continue...
     pause >nul
     goto :check_running
 )

@@ -394,6 +394,12 @@ class MainWindow(QMainWindow):
         if self.tray is not None:
             self.tray.hide()
         self.close()
+        # The window is usually already hidden when Quit is chosen from the
+        # tray, and Qt only ends the event loop when the last *visible* window
+        # closes. Quit explicitly so no hidden process is left behind.
+        application = QApplication.instance()
+        if application is not None:
+            application.quit()
 
     def changeEvent(self, event) -> None:  # noqa: N802 - Qt naming
         if event.type() == QEvent.Type.ActivationChange and self.isActiveWindow():
